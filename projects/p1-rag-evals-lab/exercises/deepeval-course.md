@@ -79,8 +79,10 @@ The rule from the retrieval experiments still applies: **write the prediction be
 
 **Goal:** compare DeepEval's LLM-based retrieval metric with the MRR computed in the first run.
 
-1. For 5 questions (2 with MRR = 1, 2 with MRR around 0.5, 1 with MRR below 0.3, taken from `runs/`), build test cases with `retrieval_context` = the 5 RRF chunks and `expected_output` = the golden answer.
-2. Score them with `ContextualPrecisionMetric`.
+1. For 5 questions (2 with MRR = 1, 2 with MRR around 0.5, 1 with MRR below 0.3) plus q083, build test cases with `retrieval_context` = the 5 RRF chunks and `expected_output` = the golden answer.
+2. Score them with `ContextualPrecisionMetric` and `ContextualRecallMetric`.
+
+Script: [`ex03_contextual.py`](ex03_contextual.py). `--dry-run` shows the questions and the context for free, to write the prediction first.
 
 **Prediction:** for which questions will contextual precision and MRR disagree, and why.
 
