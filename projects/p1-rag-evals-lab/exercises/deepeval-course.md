@@ -112,6 +112,8 @@ Script: [`ex03_contextual.py`](ex03_contextual.py). `--dry-run` shows the questi
 
 **After:** section 5, lectures 18-19.
 
+**Warm-up (5a):** [`test_ex05_geval_correctness.py`](test_ex05_geval_correctness.py) runs the same G-Eval "Correctness" on exercise 1's three answers to q001, where answer relevancy gave all three a 1.00.
+
 **Goal:** build an LLM judge with `GEval` and measure how far to trust it.
 
 1. Write a `GEval` metric called "Correctness", with evaluation steps that compare `actual_output` with `expected_output` (contradictions fail; missing details lower the score).
