@@ -67,6 +67,8 @@ The rule from the retrieval experiments still applies: **write the prediction be
 
 Script: [`answer.py`](../answer.py). `--dry-run` shows the 10 questions and their five documents for free, to write the prediction first. Each run writes `runs/answers-*.jsonl` (the test cases for later exercises) and `runs/answers-*.md` (the table to label by hand).
 
+My labels from the first run: [`ex02_labels.json`](ex02_labels.json) (6/10 ok; predicted 8/10).
+
 **Prediction:** how many of the 10 answers will be correct when compared with the golden `answer`, judged by eye.
 
 **Done when:** `answers.jsonl` holds 10 answers, each with its retrieval context, and you have marked each one as correct or wrong by hand. **Keep these 10 labels:** exercise 5 uses them.

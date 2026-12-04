@@ -1,0 +1,26 @@
+{
+  "run": "runs/answers-20261204-073533.jsonl",
+  "generator": "gpt-6-luna, effort low, RRF top 5",
+  "labelled_by": "Miquel, by hand, 2026-12-04",
+  "criterion": "ok only if the answer gives every fact in the golden answer; a missing fact is wrong",
+  "prediction": "8/10 ok (q022 and q083 wrong)",
+  "result": "6/10 ok",
+  "labels": {
+    "q001": "wrong",
+    "q002": "wrong",
+    "q003": "wrong",
+    "q004": "ok",
+    "q018": "ok",
+    "q019": "ok",
+    "q020": "ok",
+    "q021": "ok",
+    "q022": "ok",
+    "q083": "wrong"
+  },
+  "notes": {
+    "q001": "recommends trusted IPs on the entryPoint but never says the option is deprecated",
+    "q002": "leaves out authResponseHeadersRegex",
+    "q003": "answered 'I don't know' although forwardauth.md was ranked 1: likely the wrong chunk was sent",
+    "q083": "the context lacked the answer and the model still gave a plausible wrong one"
+  }
+}
