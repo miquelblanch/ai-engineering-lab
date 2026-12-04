@@ -65,6 +65,8 @@ The rule from the retrieval experiments still applies: **write the prediction be
 2. Cache the answers in `data/cache/answers.jsonl`, the same way `rerank.py` caches its calls.
 3. Run it on 10 questions: 5 `identifier` and 5 `semantic`. Include q001 and q083.
 
+Script: [`answer.py`](../answer.py). `--dry-run` shows the 10 questions and their five documents for free, to write the prediction first. Each run writes `runs/answers-*.jsonl` (the test cases for later exercises) and `runs/answers-*.md` (the table to label by hand).
+
 **Prediction:** how many of the 10 answers will be correct when compared with the golden `answer`, judged by eye.
 
 **Done when:** `answers.jsonl` holds 10 answers, each with its retrieval context, and you have marked each one as correct or wrong by hand. **Keep these 10 labels:** exercise 5 uses them.
