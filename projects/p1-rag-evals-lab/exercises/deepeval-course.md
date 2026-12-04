@@ -124,6 +124,8 @@ Script: [`ex03_contextual.py`](ex03_contextual.py). `--dry-run` shows the questi
 2. Run it on the 10 answers from exercise 2.
 3. Compare the judge's pass/fail with your 10 hand labels.
 
+Script: [`ex05_geval_labels.py`](ex05_geval_labels.py). It reads the newest `runs/answers-*.jsonl` and [`ex02_labels.json`](ex02_labels.json); `--dry-run` shows each answer next to its golden answer and label for free; `--ollama <model>` swaps in a local judge.
+
 **Prediction:** how many of the 10 the judge will agree with you on.
 
 **Done when:** you have the agreement as x/10, and every disagreement is explained: was the judge wrong, or were you?
