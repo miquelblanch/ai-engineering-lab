@@ -106,6 +106,8 @@ Script: [`ex03_contextual.py`](ex03_contextual.py). `--dry-run` shows the questi
 2. Score `ContextualRecallMetric` twice: once with the RRF top 5 chunks, once with the reranked top 5.
 3. For q083, also score a third context: the right section of `long-term-statistics.markdown` instead of chunk 0.
 
+Script: [`ex04_recall_rerank.py`](ex04_recall_rerank.py). It scores three contexts per question: RRF, reranked, and RRF with each relevant document's chunk swapped for the one holding the golden `evidence`. `--dry-run` is free; the reranking reuses `data/cache/rerank.jsonl`.
+
 **Prediction:** contextual recall for q083 with chunk 0 versus with the right chunk.
 
 **Done when:** you have a six-row table (RRF vs reranker) plus the q083 comparison, and one sentence on whether "2-3 chunks per document" would have fixed q083.

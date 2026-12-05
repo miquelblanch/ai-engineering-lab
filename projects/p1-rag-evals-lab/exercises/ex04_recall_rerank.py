@@ -141,9 +141,7 @@ def main() -> None:
                         snippet = " ".join(c.text.split())[:200]
                         print(f"  evidence: swaps the chunk of {c.doc}\n    {snippet}...")
             else:
-                print(
-                    "  evidence: same as rrf (no relevant document in the top 5 needs another chunk)"
-                )
+                print("  evidence: same as rrf (no relevant doc in the top 5 needs another chunk)")
         print("\n* = document the golden set marks as relevant.")
         print("Dry run: no API calls. Write your prediction, then run without --dry-run.")
         return
