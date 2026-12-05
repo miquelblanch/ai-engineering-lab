@@ -13,7 +13,7 @@ import ex06_faithfulness as ex  # noqa: E402
 
 ANSWERS = {
     "q018": "By default, Traefik sorts routes by rule length. [1]",
-    "q019": "Traefik starts renewing its default 90-day certificates 30 days before they expire. [1]",
+    "q019": "Traefik renews its 90-day certificates 30 days before they expire. [1]",
     "q020": "No. Wildcard certificates need a DNS-01 challenge. [1]",
     "q022": "Enable sticky sessions for the service; Traefik sets a `Set-Cookie` header. [4]",
 }

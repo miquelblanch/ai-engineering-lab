@@ -145,6 +145,8 @@ Script: [`ex05_geval_labels.py`](ex05_geval_labels.py). It reads the newest `run
 1. Copy 4 correct answers from exercise 2. In 2 of them, plant a plausible lie, for example a made-up option name or a wrong default value.
 2. Score the 4 with the built-in `FaithfulnessMetric` and with your own faithfulness `GEval` from lecture 20.
 
+Script: [`ex06_faithfulness.py`](ex06_faithfulness.py). It takes q018, q019, q020 and q022 from the newest `runs/answers-*.jsonl`, plants a wrong value in q019 and a made-up option in q022, and scores all 4 against their retrieval context. `--dry-run` is free.
+
 **Prediction:** whether both metrics catch both planted lies.
 
 **Done when:** you have a 4×2 table of scores and a decision: which faithfulness metric P1 will use, and why.
