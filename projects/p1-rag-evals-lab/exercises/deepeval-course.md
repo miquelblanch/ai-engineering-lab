@@ -163,6 +163,8 @@ Script: [`ex06_faithfulness.py`](ex06_faithfulness.py). It takes q018, q019, q02
 2. Generate answers with `answer.py`, then evaluate with three metrics: answer relevancy, faithfulness and contextual recall.
 3. Sort by score and read the three worst questions.
 
+Script: [`ex07_dataset.py`](ex07_dataset.py). 10 identifier + 10 semantic questions as `Golden`s, answers from `answer.py` (cached), one `evaluate()` call with the three metrics (faithfulness = the G-Eval from exercise 6; `--faithfulness builtin` for the other). `evals_iterator` is left for exercise 9: in DeepEval 4.3 it scores traces. `--dry-run` is free.
+
 **Prediction:** which question type (identifier or semantic) will fill the bottom three.
 
 **Done when:** you have a summary table (mean of each metric by type) and one line on each of the three worst questions.

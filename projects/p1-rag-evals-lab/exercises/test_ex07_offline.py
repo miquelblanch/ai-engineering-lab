@@ -1,0 +1,76 @@
+"""Offline tests for ex07_dataset.py: evaluate() runs with a fixed fake metric."""
+
+import os
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+
+os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "YES")
+
+import ex07_dataset as ex  # noqa: E402
+import golden_set as gs  # noqa: E402
+from deepeval import evaluate  # noqa: E402
+from deepeval.evaluate.configs import AsyncConfig, DisplayConfig  # noqa: E402
+from deepeval.metrics import BaseMetric  # noqa: E402
+from deepeval.test_case import LLMTestCase  # noqa: E402
+
+SCORES = {"q001": 0.2, "q002": 1.0, "q018": 0.5}
+
+
+class Fixed(BaseMetric):
+    """Scores each test case from SCORES, by name; no LLM involved."""
+
+    def __init__(self, name):
+        self._name, self.threshold = name, 0.5
+        self.async_mode, self.strict_mode, self.include_reason = False, False, True
+        self.evaluation_model = "fake"
+
+    @property
+    def __name__(self):
+        return self._name
+
+    def measure(self, test_case, *a, **k):
+        self.score = SCORES[test_case.name]
+        self.reason = f"fixed {self.score}"
+        self.success = self.score >= self.threshold
+        return self.score
+
+    async def a_measure(self, test_case, *a, **k):
+        return self.measure(test_case)
+
+    def is_successful(self):
+        return self.success
+
+
+def q(qid, qtype):
+    return gs.Question(qid, "traefik", qtype, f"{qid}?", (), ("a.md",), "", "gold")
+
+
+def test_pick_takes_ten_of_each_type():
+    qs = [q(f"q{i:03d}", "identifier" if i <= 48 else "semantic") for i in range(1, 101)]
+    chosen = ex.pick(qs)
+    assert len(chosen) == 20
+    assert sum(x.type == "semantic" for x in chosen) == 10
+
+
+def test_evaluate_rows_summary_and_worst(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    cases = [
+        LLMTestCase(name=i, input=f"{i}?", actual_output="a", expected_output="g") for i in SCORES
+    ]
+    result = evaluate(
+        test_cases=cases,
+        metrics=[Fixed(m) for m in ex.METRICS],
+        async_config=AsyncConfig(run_async=False),
+        display_config=DisplayConfig(print_results=False, show_indicator=False),
+    )
+    types = {"q001": "identifier", "q002": "identifier", "q018": "semantic"}
+    rows = ex.rows_from(result, types)
+    assert [r["id"] for r in rows] == ["q001", "q002", "q018"]
+    assert rows[0]["scores"] == {m: 0.2 for m in ex.METRICS}
+    summ = ex.summary(rows)
+    assert round(summ["identifier"]["Faithfulness"], 2) == 0.6
+    assert summ["semantic"]["Contextual Recall"] == 0.5
+    assert [r["id"] for r in ex.worst(rows, 2)] == ["q001", "q018"]
