@@ -230,6 +230,8 @@ Decision: 3 chunks per document is now the P1 default (`answer.CHUNKS_PER_DOC`).
 
 **Goal:** decide whether the `Synthesizer` can extend the golden set, for example for the private vault.
 
+Script: [`ex08_synthetic.py`](ex08_synthetic.py). `Synthesizer.generate_goldens_from_contexts` with `gpt-6-luna` on 5 fixed contexts (2 consecutive chunks each) from `acme.md`, `forwardauth.md` and `service.md` (10 golden questions between them): 3 "golden" contexts that hold the evidence of a hand-written question, 2 "new" ones that no question uses. 2 goldens per context. It writes a label table to `runs/ex08-synthetic-*.md` with the closest hand-written question next to each one. `--dry-run` is free and shows the contexts and the existing questions.
+
 1. Generate 10 goldens from 3 Traefik documents that already have questions in the golden set.
 2. Label each one as *keep* (useful and correct), *duplicate* (already covered) or *discard* (vague or wrong).
 
