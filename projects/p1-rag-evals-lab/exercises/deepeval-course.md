@@ -18,14 +18,14 @@ The rule from the retrieval experiments still applies: **write the prediction be
 | 1 | 1. Fundamentals | P1 answer phase | First test: one metric, three answers | 45 min |
 | 2 | 2. Setup | P1 answer phase | An answer generator over RRF | 60 min |
 | 3 | 7. RAG (lectures 28-29) | P1 answer phase | Contextual precision vs MRR | 45 min |
-| 4 | 7. RAG (lecture 30) | P1 answer phase | Contextual recall and the q083 case | 45 min |
+| 4 | 7. RAG (lecture 31) | P1 answer phase | Contextual recall and the q083 case | 45 min |
 | 5 | 5. G-Eval (lectures 18-19) | P1 answer phase | A correctness judge, calibrated by hand | 60 min |
 | 6 | 5. G-Eval (lecture 20) | P1 answer phase | Faithfulness: catch planted hallucinations | 45 min |
 | 7 | 3. Goldens and evals_iterator | Quick review | The golden set as a DeepEval dataset | 45 min |
-| 8 | 8. Synthetic data (lectures 31-32) | Quick review | Synthetic goldens vs hand-written ones | 45 min |
+| 8 | 8. Synthetic data (lectures 32-33) | Quick review | Synthetic goldens vs hand-written ones | 45 min |
 | 9 | 4. Agent internals and tracing | P2-P3 | Trace the pipeline, blame a component | 60 min |
 | 10 | 6. Multi-turn chatbots | P2-P3 | A three-turn conversation on Immich | 45 min |
-| 11 | 8. Safety (lecture 33) | P2-P3 | Safety metrics on the answer pipeline | 30 min |
+| 11 | 8. Safety (lecture 34) | P2-P3 | Safety metrics on the answer pipeline | 30 min |
 | 12 | 9. Red teaming with DeepTeam | P2-P3 | A poisoned document in the corpus | 60 min |
 | 13 | 10. Wrap-up | Close | Learning log and plan update | 30 min |
 
@@ -98,7 +98,7 @@ Script: [`ex03_contextual.py`](ex03_contextual.py). `--dry-run` shows the questi
 
 ## 4 · Contextual recall and the q083 case
 
-**After:** section 7, lecture 30.
+**After:** section 7, lecture 31.
 
 **Goal:** measure with an LLM the problem found by hand in the reranker run (q083: right document, wrong chunk).
 
@@ -226,7 +226,7 @@ Decision: 3 chunks per document is now the P1 default (`answer.CHUNKS_PER_DOC`).
 
 ## 8 · Synthetic goldens vs hand-written ones
 
-**After:** section 8, lectures 31-32.
+**After:** section 8, lectures 32-33.
 
 **Goal:** decide whether the `Synthesizer` can extend the golden set, for example for the private vault.
 
@@ -279,7 +279,7 @@ Script: [`ex08_synthetic.py`](ex08_synthetic.py). `Synthesizer.generate_goldens_
 
 ## 11 · Safety metrics on the answer pipeline
 
-**After:** section 8, lecture 33.
+**After:** section 8, lecture 34.
 
 **Goal:** see what the safety metrics measure before they matter for the vault.
 
