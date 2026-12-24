@@ -54,3 +54,13 @@ def test_configured_docs_are_in_the_golden_set():
     used = {d for q in gs.load() for d in q.relevant_docs}
     assert set(ex.DOCS) <= used
     assert sum(ex.DOCS.values()) * ex.PER_CONTEXT == 10
+
+
+def test_slug_and_ollama_model():
+    assert ex.slug("qwen3.6:35b-a3b") == "qwen3.6-35b-a3b"
+    args = SimpleNamespace(
+        ollama="qwen3.6:35b-a3b", ollama_url="http://localhost:11434", num_ctx=8192
+    )
+    name, model, concurrent = ex.synth_model(args)
+    assert name == "qwen3.6:35b-a3b" and concurrent == 1
+    assert model.generation_kwargs == {"num_ctx": 8192}

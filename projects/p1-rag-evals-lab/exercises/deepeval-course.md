@@ -268,6 +268,9 @@ Decision on the ~30 private-vault questions (2026-12-24): **mixed**. About 4 in 
 - *semantic* questions: written by hand. It wrote none that start from a user's problem, and only synthetic questions would make the test too easy.
 - The vault does not leave the home network, so generation runs on a local model on the Mac Mini, not `gpt-6-luna`. Whether a local model keeps this quality is untested.
 
+
+**Run 2, a local model (`--ollama MODEL`).** Same 5 contexts, generated with an Ollama model on the Mac Mini, to check whether local generation keeps the quality before using it on the vault. Free. Label the new table with the same criteria and compare with the 4 / 2 / 4 above.
+
 ---
 
 ## 9 · Trace the pipeline, blame a component
