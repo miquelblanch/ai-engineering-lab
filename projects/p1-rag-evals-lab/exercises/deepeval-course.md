@@ -195,6 +195,27 @@ Script: [`ex07_dataset.py`](ex07_dataset.py). 10 identifier + 10 semantic questi
 
 **Run 3, the check on unseen questions (`--set holdout`).** The 80 golden questions the 20 above leave out (Immich 33, Home Assistant 32, Traefik 15), first with 1 chunk and then with 3 and `--compare`. Means and pass counts come out by type and by corpus, to see whether the gain holds outside Traefik, where the fix was designed. The dry run is free and shows, per group, how often the golden evidence text is in the passages with 1 and with 3 chunks. Cost: about 0.20 € for both runs.
 
+Prediction: a similar improvement to the 20 dev questions (recall +0.15 to +0.25). Dry run: the literal evidence text was in the passages for 42/80 questions with 1 chunk and 67/80 with 3. The 1-chunk run first died at 39% on a DNS error with 20 cases in parallel; `evaluate()` now runs in batches of 10 with 4 in parallel and resumes from `runs/ex07-partial-*.jsonl`.
+
+| group | recall, 1 chunk | recall, 3 chunks | passed, 1 chunk | passed, 3 chunks |
+|---|---:|---:|---:|---:|
+| identifier | 0.78 | 0.96 | 30/38 | 36/38 |
+| semantic | 0.79 | 0.89 | 33/42 | 38/42 |
+| Home Assistant | 0.80 | 0.98 | 26/32 | 32/32 |
+| Immich | 0.73 | 0.86 | 24/33 | 28/33 |
+| Traefik | 0.87 | 0.93 | 13/15 | 14/15 |
+| all | 0.78 | 0.93 | 63/80 | 74/80 |
+
+Answer relevancy 1.00 → 0.98, faithfulness 0.96 → 0.97. Generation of the 80 answers with 3 chunks: 0.029 €. The script does not print the judge cost.
+
+- The gain holds outside Traefik: recall rises in every corpus, most in Home Assistant (0.80 → 0.98, all 32 pass). Exact recall is 0.781 → 0.925 (+0.144), just under the predicted range: the prediction was close.
+- No question goes from passing to failing. The 6 that still fail already failed with 1 chunk: q033, q048 and q058 (recall 0: the fact is not in the 3 best chunks of the top 5 documents), q040 (recall now 1.00, but faithfulness 0.40), q063 and q068.
+- Two answers got worse: q068 now says "I don't know" (answer relevancy 0.00) and q063 says folder names cannot be customized while the context mentions the Storage Label (faithfulness 0.30). More passages give the model more to misread.
+- The identifier/semantic gap of the 20 dev questions (recall 0.80 vs 0.55) does not repeat here (0.78 vs 0.79): with 20 questions it was mostly which questions were picked.
+- The literal evidence check is not a bound on recall: q004, q022 and q027 had "no" there and recall 1.00, because the golden answer paraphrases.
+
+Decision: 3 chunks per document is now the P1 default (`answer.CHUNKS_PER_DOC`). `--chunks-per-doc 1` reproduces exercises 2 to 6 and the 1-chunk baselines.
+
 **Prediction:** which question type (identifier or semantic) will fill the bottom three.
 
 **Done when:** you have a summary table (mean of each metric by type) and one line on each of the three worst questions.

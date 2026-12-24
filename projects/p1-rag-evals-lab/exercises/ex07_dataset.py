@@ -20,9 +20,10 @@ is complete before scoring, so evaluate() is the direct tool.
 
     --dry-run   free: lists the 20 questions and their RRF top 5, no API calls.
     --faithfulness builtin   use FaithfulnessMetric instead of the G-Eval one.
-    --chunks-per-doc 3       pass the 3 best chunks of each of the 5 documents
-                             instead of 1 (up to 15 passages). The answer cache
-                             is keyed by the prompt, so the two modes never mix.
+    --chunks-per-doc 1       pass 1 chunk per document instead of the default 3
+                             (answer.CHUNKS_PER_DOC, up to 15 passages): the
+                             baseline of runs 1 and 3. The answer cache is keyed
+                             by the prompt, so the two modes never mix.
     --compare FILE           print the change against an earlier ex07 run on the
                              same questions (e.g. the 1-chunk baseline).
     --batch 10 --concurrency 4
@@ -261,7 +262,7 @@ def main() -> None:
     p.add_argument("--judge", default="gpt-6-luna")
     p.add_argument("--faithfulness", default="geval", choices=["geval", "builtin"])
     p.add_argument("--eur-per-usd", type=float, default=0.86)
-    p.add_argument("--chunks-per-doc", type=int, default=1)
+    p.add_argument("--chunks-per-doc", type=int, default=an.CHUNKS_PER_DOC)
     p.add_argument("--compare", type=Path, help="earlier runs/ex07-dataset-*.json to diff against")
     p.add_argument("--set", default="dev", choices=["dev", "holdout"])
     p.add_argument("--batch", type=int, default=10)

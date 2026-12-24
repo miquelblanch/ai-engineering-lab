@@ -1,7 +1,7 @@
 """Answer generator: the "G" of the RAG, so P1 has real answers to evaluate.
 
 For each question: BM25 + dense + RRF (exactly as eval_rerank.py), the top 5
-documents with one chunk each (the chunk the reranker reads), and one call to
+documents with their 3 best chunks each (CHUNKS_PER_DOC), and one call to
 gpt-6-luna that must answer from those passages only. Written by hand,
 without a framework:
 
@@ -16,6 +16,13 @@ which the next exercises load as test cases, and a Markdown table to label
 each answer by hand as correct or wrong.
 
     --dry-run   free: picks the questions and shows their passages, no API calls.
+    --chunks-per-doc 1   one chunk per document (the one the reranker reads):
+                         the setup of exercises 2 to 6 and the ex07 baseline.
+
+Why 3 chunks by default: on the 80 golden questions that did not shape the
+change (exercise 7, --set holdout), going from 1 to 3 chunks per document took
+contextual recall from 0.78 to 0.93 and passed cases from 63/80 to 74/80, with
+the gain in all three corpora. It roughly doubles the input tokens per answer.
 
 Run from the repo root (load the key first with lab-openai):
     uv run python projects/p1-rag-evals-lab/answer.py --dry-run
@@ -44,6 +51,7 @@ import retrieval as rt  # noqa: E402
 DEFAULT_MODEL = "gpt-6-luna"
 DEFAULT_EFFORT = "low"
 TOP_K = 5
+CHUNKS_PER_DOC = 3  # 1 reproduces exercises 2-6 and the ex07 baseline
 RUNS = HERE / "runs"
 
 # Default questions: q001 and q083 (known cases), then the first 3 other
@@ -77,9 +85,10 @@ def retrieve_contexts(
     depth: int = 20,
     emb_model: str = "bge-m3",
     ollama_url: str = "http://localhost:11434",
-    chunks_per_doc: int = 1,
+    chunks_per_doc: int | None = None,
 ) -> dict[str, list[rr.Candidate]]:
     """The RRF top-k documents per question, `chunks_per_doc` passages each."""
+    chunks_per_doc = chunks_per_doc or CHUNKS_PER_DOC
     chunks = rt.chunk_corpus(rt.load_corpus())
     bm25 = rt.BM25(chunks)
     print("embedding the corpus (cached after the first run)...", file=sys.stderr)
@@ -199,7 +208,7 @@ def main() -> None:
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--ids", help="comma-separated question ids, e.g. q001,q083")
     p.add_argument("--k", type=int, default=TOP_K)
-    p.add_argument("--chunks-per-doc", type=int, default=1)
+    p.add_argument("--chunks-per-doc", type=int, default=CHUNKS_PER_DOC)
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--effort", default=DEFAULT_EFFORT, choices=["none", "low", "medium", "high"])
     p.add_argument("--eur-per-usd", type=float, default=0.86)
