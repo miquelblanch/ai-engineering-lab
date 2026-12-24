@@ -134,6 +134,7 @@ Design choices:
 
 - **Faithfulness judge: G-Eval, not `FaithfulnessMetric`** (decided 2026-12-24). In [exercise 6](exercises/ex06_faithfulness.py) two lies were planted in correct answers. The built-in metric scored the invented option in q022 1.00: it only flags claims the context contradicts, and a claim the context does not mention counts as "idk" and passes (`penalize_ambiguous_claims=False` by default). The G-Eval with the steps in `ex06_faithfulness.STEPS` scored both lies low (0.10 and 0.40) with no false alarms on the honest answers. It is also the default of [exercise 7](exercises/ex07_dataset.py) (`--faithfulness builtin` keeps the other for comparison).
 - **3 chunks per document** passed to the generator (`answer.CHUNKS_PER_DOC`), after the check on the 80 holdout questions in exercise 7.
+- **Private-vault questions: mixed** (decided 2026-12-24, [exercise 8](exercises/ex08_synthetic.py)). Identifier questions come from DeepEval's `Synthesizer` on a local model and are filtered by hand; semantic questions are written by hand. In the test 4 of 10 synthetic questions were usable, and none read like a user describing a problem.
 
 ## Plan
 
