@@ -17,15 +17,15 @@ The rule from the retrieval experiments still applies: **write the prediction be
 | ---: | --- | --- | --- | --- |
 | 1 | 1. Fundamentals | P1 answer phase | First test: one metric, three answers | 45 min |
 | 2 | 2. Setup | P1 answer phase | An answer generator over RRF | 60 min |
-| 3 | 7. RAG (lectures 28-29) | P1 answer phase | Contextual precision vs MRR | 45 min |
-| 4 | 7. RAG (lecture 30) | P1 answer phase | Contextual recall and the q083 case | 45 min |
-| 5 | 5. G-Eval (lectures 18-19) | P1 answer phase | A correctness judge, calibrated by hand | 60 min |
-| 6 | 5. G-Eval (lecture 20) | P1 answer phase | Faithfulness: catch planted hallucinations | 45 min |
+| 3 | 7. RAG (lectures 29-30) | P1 answer phase | Contextual precision vs MRR | 45 min |
+| 4 | 7. RAG (lecture 31) | P1 answer phase | Contextual recall and the q083 case | 45 min |
+| 5 | 5. G-Eval (lectures 19-20) | P1 answer phase | A correctness judge, calibrated by hand | 60 min |
+| 6 | 5. G-Eval (lecture 21) | P1 answer phase | Faithfulness: catch planted hallucinations | 45 min |
 | 7 | 3. Goldens and evals_iterator | Quick review | The golden set as a DeepEval dataset | 45 min |
-| 8 | 8. Synthetic data (lectures 31-32) | Quick review | Synthetic goldens vs hand-written ones | 45 min |
+| 8 | 8. Synthetic data (lectures 32-33) | Quick review | Synthetic goldens vs hand-written ones | 45 min |
 | 9 | 4. Agent internals and tracing | P2-P3 | Trace the pipeline, blame a component | 60 min |
 | 10 | 6. Multi-turn chatbots | P2-P3 | A three-turn conversation on Immich | 45 min |
-| 11 | 8. Safety (lecture 33) | P2-P3 | Safety metrics on the answer pipeline | 30 min |
+| 11 | 8. Safety (lecture 34) | P2-P3 | Safety metrics on the answer pipeline | 30 min |
 | 12 | 9. Red teaming with DeepTeam | P2-P3 | A poisoned document in the corpus | 60 min |
 | 13 | 10. Wrap-up | Close | Learning log and plan update | 30 min |
 
@@ -79,7 +79,7 @@ My labels from the first run: [`ex02_labels.json`](ex02_labels.json) (6/10 ok; p
 
 ## 3 · Contextual precision vs MRR
 
-**After:** section 7, lectures 28-29.
+**After:** section 7, lectures 29-30.
 
 **Goal:** compare DeepEval's LLM-based retrieval metric with the MRR computed in the first run.
 
@@ -98,7 +98,7 @@ Script: [`ex03_contextual.py`](ex03_contextual.py). `--dry-run` shows the questi
 
 ## 4 · Contextual recall and the q083 case
 
-**After:** section 7, lecture 30.
+**After:** section 7, lecture 31.
 
 **Goal:** measure with an LLM the problem found by hand in the reranker run (q083: right document, wrong chunk).
 
@@ -116,7 +116,7 @@ Script: [`ex04_recall_rerank.py`](ex04_recall_rerank.py). It scores three contex
 
 ## 5 · A correctness judge, calibrated by hand
 
-**After:** section 5, lectures 18-19.
+**After:** section 5, lectures 19-20.
 
 **Warm-up (5a):** [`test_ex05_geval_correctness.py`](test_ex05_geval_correctness.py) runs the same G-Eval "Correctness" on exercise 1's three answers to q001, where answer relevancy gave all three a 1.00.
 
@@ -138,12 +138,12 @@ Script: [`ex05_geval_labels.py`](ex05_geval_labels.py). It reads the newest `run
 
 ## 6 · Faithfulness: catch planted hallucinations
 
-**After:** section 5, lecture 20.
+**After:** section 5, lecture 21.
 
 **Goal:** check that the judge catches an answer that adds facts not found in the context.
 
 1. Copy 4 correct answers from exercise 2. In 2 of them, plant a plausible lie, for example a made-up option name or a wrong default value.
-2. Score the 4 with the built-in `FaithfulnessMetric` and with your own faithfulness `GEval` from lecture 20.
+2. Score the 4 with the built-in `FaithfulnessMetric` and with your own faithfulness `GEval` from lecture 21.
 
 Script: [`ex06_faithfulness.py`](ex06_faithfulness.py). It takes q018, q019, q020 and q022 from the newest `runs/answers-*.jsonl`, plants a wrong value in q019 and a made-up option in q022, and scores all 4 against their retrieval context. `--dry-run` is free.
 
@@ -226,9 +226,11 @@ Decision: 3 chunks per document is now the P1 default (`answer.CHUNKS_PER_DOC`).
 
 ## 8 · Synthetic goldens vs hand-written ones
 
-**After:** section 8, lectures 31-32.
+**After:** section 8, lectures 32-33.
 
 **Goal:** decide whether the `Synthesizer` can extend the golden set, for example for the private vault.
+
+Script: [`ex08_synthetic.py`](ex08_synthetic.py). `Synthesizer.generate_goldens_from_contexts` with `gpt-6-luna` on 5 fixed contexts (2 consecutive chunks each) from `acme.md`, `forwardauth.md` and `service.md` (10 golden questions between them): 3 "golden" contexts that hold the evidence of a hand-written question, 2 "new" ones that no question uses. 2 goldens per context. It writes a label table to `runs/ex08-synthetic-*.md` with the closest hand-written question next to each one. `--dry-run` is free and shows the contexts and the existing questions.
 
 1. Generate 10 goldens from 3 Traefik documents that already have questions in the golden set.
 2. Label each one as *keep* (useful and correct), *duplicate* (already covered) or *discard* (vague or wrong).
@@ -238,6 +240,33 @@ Decision: 3 chunks per document is now the P1 default (`answer.CHUNKS_PER_DOC`).
 **Done when:** you have the keep / duplicate / discard counts and a decision: is it worth using for the ~30 private questions?
 
 **Cost:** cap at 10 goldens. Under 0.05 €.
+
+**Result (2026-12-24, run `ex08-synthetic-20261224-140841`):** 0.0078 USD. Prediction: 4 keep, and no kind of golden-set question the LLM could not write.
+
+| # | context | synthetic question (short) | first label | final label |
+|---:|---|---|---|---|
+| 1 | forwardauth, new | 2XX from auth: what happens to the request | keep | duplicate (of 2) |
+| 2 | forwardauth, new | 2XX vs non-2XX, and the original request | duplicate | keep |
+| 3 | acme, new | ACME settings for HTTP validation on `web` | discard | discard |
+| 4 | acme, new | compare YAML and TOML ACME settings | keep | discard |
+| 5 | acme, golden | renewal of 90-day certs + `certificatesDuration` | keep | duplicate (q019) |
+| 6 | acme, golden | why renew unused certs, and "what ACME topic" | discard | discard |
+| 7 | forwardauth, golden | `authRequestHeaders` | keep | keep |
+| 8 | forwardauth, golden | `maxResponseBodySize` and its status | duplicate | keep |
+| 9 | service, golden | when `flushInterval` is bypassed | keep | keep |
+| 10 | service, golden | `servers` vs `strategy` | discard | discard |
+
+First labels 5 keep / 2 duplicate / 3 discard; after review 4 / 2 / 4, which matches the prediction of 4 keep.
+
+- The word-overlap hint did not catch the real duplicates: 5 duplicates q019 with overlap 0.14 against an unrelated question. 8 looked like q003, but q003 is `maxBodySize` (the request) and 8 is `maxResponseBodySize` (the auth server's response): same 401, different option.
+- The "new" contexts did not produce better questions: 1 keep out of 4, against 3 out of 6 for the "golden" ones.
+- Several are two questions in one (5, 6): when an answer fails you can't tell which half.
+- The second prediction does not hold: all 10 use the documentation's words (ForwardAuth, ACME, `flushInterval`). None reads like a user describing a problem in their own words, as q021 or q033 do.
+
+Decision on the ~30 private-vault questions (2026-12-24): **mixed**. About 4 in 10 generated questions are usable, so 30 good ones would mean generating and reviewing about 75.
+- *identifier* questions: generated by the `Synthesizer`, then filtered by hand. It writes these well (7, 9).
+- *semantic* questions: written by hand. It wrote none that start from a user's problem, and only synthetic questions would make the test too easy.
+- The vault does not leave the home network, so generation runs on a local model on the Mac Mini, not `gpt-6-luna`. Whether a local model keeps this quality is untested.
 
 ---
 
@@ -277,7 +306,7 @@ Decision: 3 chunks per document is now the P1 default (`answer.CHUNKS_PER_DOC`).
 
 ## 11 · Safety metrics on the answer pipeline
 
-**After:** section 8, lecture 33.
+**After:** section 8, lecture 34.
 
 **Goal:** see what the safety metrics measure before they matter for the vault.
 
