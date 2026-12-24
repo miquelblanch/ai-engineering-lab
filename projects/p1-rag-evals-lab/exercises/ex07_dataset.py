@@ -20,6 +20,11 @@ is complete before scoring, so evaluate() is the direct tool.
 
     --dry-run   free: lists the 20 questions and their RRF top 5, no API calls.
     --faithfulness builtin   use FaithfulnessMetric instead of the G-Eval one.
+    --chunks-per-doc 3       pass the 3 best chunks of each of the 5 documents
+                             instead of 1 (up to 15 passages). The answer cache
+                             is keyed by the prompt, so the two modes never mix.
+    --compare FILE           print the per-question change against an earlier
+                             ex07 run (e.g. the 1-chunk baseline).
 
 Run from the repo root (load the key first with lab-openai):
     uv run python projects/p1-rag-evals-lab/exercises/ex07_dataset.py --dry-run
@@ -108,6 +113,28 @@ def worst(rows: list[dict], n: int = 3) -> list[dict]:
     return sorted(rows, key=lambda r: (mean_score(r), r["id"]))[:n]
 
 
+def squash(text: str) -> str:
+    return " ".join(text.split()).lower()
+
+
+def compare(rows: list[dict], before: dict) -> list[str]:
+    """Lines with the change in mean score per question against an earlier run."""
+    old = {r["id"]: r for r in before["rows"]}
+    lines = ["| id | before | after | change |", "|---|---:|---:|---:|"]
+    for r in sorted(rows, key=lambda r: r["id"]):
+        if r["id"] in old:
+            a, b = mean_score(old[r["id"]]), mean_score(r)
+            mark = "" if abs(b - a) < 0.005 else (" up" if b > a else " **down**")
+            lines.append(f"| {r['id']} | {a:.2f} | {b:.2f} | {b - a:+.2f}{mark} |")
+    return lines
+
+
+def passed(rows: list[dict]) -> str:
+    """Test cases where every metric reaches DeepEval's default threshold, 0.5."""
+    ok = sum(1 for r in rows if all((v or 0) >= 0.5 for v in r["scores"].values()))
+    return f"{ok}/{len(rows)}"
+
+
 def fmt(v) -> str:
     return "-" if v is None else f"{v:.2f}"
 
@@ -118,15 +145,21 @@ def main() -> None:
     p.add_argument("--judge", default="gpt-6-luna")
     p.add_argument("--faithfulness", default="geval", choices=["geval", "builtin"])
     p.add_argument("--eur-per-usd", type=float, default=0.86)
+    p.add_argument("--chunks-per-doc", type=int, default=1)
+    p.add_argument("--compare", type=Path, help="earlier runs/ex07-dataset-*.json to diff against")
     args = p.parse_args()
 
     questions = pick(gs.load())
     types = {q.id: q.type for q in questions}
-    contexts = an.retrieve_contexts(questions)
+    contexts = an.retrieve_contexts(questions, chunks_per_doc=args.chunks_per_doc)
     if args.dry_run:
         for q in questions:
+            ev = squash(q.evidence)
+            passages = contexts[q.id]
+            hit = any(ev and ev in squash(c.text) for c in passages)
             print(f"\n=== {q.id} ({q.type}) {q.question}")
-            for i, c in enumerate(contexts[q.id], 1):
+            print(f"  {len(passages)} passages; golden evidence in them: {'yes' if hit else 'no'}")
+            for i, c in enumerate(passages, 1):
                 print(f"  {'*' if c.doc in q.relevant_docs else ' '}{i}. {c.doc}")
         print("\n* = document the golden set marks as relevant.")
         print("Dry run: no API calls. Write your prediction, then run without --dry-run.")
@@ -211,9 +244,19 @@ def main() -> None:
                 print(f"  {m} {fmt(r['scores'].get(m))}: {r['reasons'].get(m)}")
 
     RUNS.mkdir(exist_ok=True)
-    out = RUNS / f"ex07-dataset-{dt.datetime.now():%Y%m%d-%H%M%S}.json"
+    if args.compare:
+        before = json.loads(args.compare.read_text(encoding="utf-8"))
+        print(f"\nAgainst {args.compare.name} (chunks per doc {before.get('chunks_per_doc', 1)}):")
+        print("\n".join(compare(rows, before)))
+        print("\n| all questions | before | after |\n|---|---:|---:|")
+        for m in METRICS:
+            print(f"| {m} | {fmt(before['summary']['all'].get(m))} | {fmt(summ['all'].get(m))} |")
+        print(f"| passed (all metrics >= 0.5) | {passed(before['rows'])} | {passed(rows)} |")
+
+    out = RUNS / f"ex07-dataset-c{args.chunks_per_doc}-{dt.datetime.now():%Y%m%d-%H%M%S}.json"
     data = {
         "judge": args.judge,
+        "chunks_per_doc": args.chunks_per_doc,
         "faithfulness": args.faithfulness,
         "generation_eur": gen_eur,
         "summary": summ,

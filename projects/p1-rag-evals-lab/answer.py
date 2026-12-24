@@ -77,8 +77,9 @@ def retrieve_contexts(
     depth: int = 20,
     emb_model: str = "bge-m3",
     ollama_url: str = "http://localhost:11434",
+    chunks_per_doc: int = 1,
 ) -> dict[str, list[rr.Candidate]]:
-    """The RRF top-k documents per question, one passage each."""
+    """The RRF top-k documents per question, `chunks_per_doc` passages each."""
     chunks = rt.chunk_corpus(rt.load_corpus())
     bm25 = rt.BM25(chunks)
     print("embedding the corpus (cached after the first run)...", file=sys.stderr)
@@ -88,7 +89,33 @@ def retrieve_contexts(
     for q in questions:
         hits = [bm25.search(q.question), dense.search(q.question)]
         top = rt.rrf([rt.to_doc_ranking(h, depth) for h in hits])[:k]
-        out[q.id] = rr.representative_chunks(hits, top)
+        if chunks_per_doc == 1:
+            out[q.id] = rr.representative_chunks(hits, top)
+        else:
+            out[q.id] = top_chunks_per_doc(hits, top, chunks_per_doc)
+    return out
+
+
+def top_chunks_per_doc(hits, docs: Sequence[str], n: int) -> list[rr.Candidate]:
+    """Up to `n` chunks for each document, in RRF document order.
+
+    A chunk's rank is its best position in any retriever (as in
+    `rerank.representative_chunks`), so n=1 gives the same chunk. Inside a
+    document the chunks keep their order in the file, so the passage reads
+    like the original. Fixes the q083 case: right document, wrong chunk.
+    """
+    best: dict[tuple[str, int], tuple[int, object]] = {}
+    wanted = set(docs)
+    for h in hits:
+        for pos, (c, _) in enumerate(h):
+            key = (c.doc, c.n)
+            if c.doc in wanted and (key not in best or pos < best[key][0]):
+                best[key] = (pos, c)
+    out = []
+    for d in docs:
+        ranked = sorted((v for (doc, _), v in best.items() if doc == d), key=lambda v: v[0])
+        chosen = sorted((c for _, c in ranked[:n]), key=lambda c: c.n)
+        out += [rr.Candidate(d, c.text) for c in chosen] or [rr.Candidate(d, "")]
     return out
 
 
@@ -172,6 +199,7 @@ def main() -> None:
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--ids", help="comma-separated question ids, e.g. q001,q083")
     p.add_argument("--k", type=int, default=TOP_K)
+    p.add_argument("--chunks-per-doc", type=int, default=1)
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--effort", default=DEFAULT_EFFORT, choices=["none", "low", "medium", "high"])
     p.add_argument("--eur-per-usd", type=float, default=0.86)
@@ -179,7 +207,7 @@ def main() -> None:
     args = p.parse_args()
 
     questions = pick(gs.load(), args.ids.split(",") if args.ids else None)
-    contexts = retrieve_contexts(questions, args.k)
+    contexts = retrieve_contexts(questions, args.k, chunks_per_doc=args.chunks_per_doc)
     if args.dry_run:
         for q in questions:
             print(f"\n=== {q.id} ({q.type}) {q.question}")

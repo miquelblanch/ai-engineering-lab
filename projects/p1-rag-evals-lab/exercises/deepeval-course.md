@@ -176,7 +176,7 @@ Script: [`ex07_dataset.py`](ex07_dataset.py). 10 identifier + 10 semantic questi
 - Contextual recall is the weak metric: 6 of the 7 questions below 1.00 have recall 0. The retriever, not the generator, is where P1 loses points.
 - The same answer, "I don't know based on the provided documentation.", gets very different scores: answer relevancy 0.00 on q027 but 1.00 on q003, q008 and q025; faithfulness 1.00 on q003 but 0.20 on q025, where the judge says the context did name the circuit breaker.
 - q026 answers with `limit-rps`, which is NGINX vocabulary from the migration guide, not the rate limit middleware's `average` and `burst`. Faithfulness gives it 1.00 because the passage does say that: faithful to the context is not correct.
-- Next: pass 2-3 chunks per document and rerun the same 20 questions.
+- Next: pass 2-3 chunks per document and rerun the same 20 questions: `--chunks-per-doc 3 --compare runs/ex07-dataset-20261224-111521.json`.
 
 **Prediction:** which question type (identifier or semantic) will fill the bottom three.
 

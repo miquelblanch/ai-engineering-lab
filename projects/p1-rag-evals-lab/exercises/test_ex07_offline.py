@@ -74,3 +74,11 @@ def test_evaluate_rows_summary_and_worst(tmp_path, monkeypatch):
     assert round(summ["identifier"]["Faithfulness"], 2) == 0.6
     assert summ["semantic"]["Contextual Recall"] == 0.5
     assert [r["id"] for r in ex.worst(rows, 2)] == ["q001", "q018"]
+
+
+def test_compare_and_passed():
+    before = {"rows": [{"id": "q001", "scores": {"a": 0.0, "b": 1.0}}]}
+    after = [{"id": "q001", "scores": {"a": 1.0, "b": 1.0}}]
+    lines = ex.compare(after, before)
+    assert lines[-1] == "| q001 | 0.50 | 1.00 | +0.50 up |"
+    assert ex.passed(before["rows"]) == "0/1" and ex.passed(after) == "1/1"

@@ -99,3 +99,21 @@ def test_label_table_escapes_pipes_and_newlines():
     assert "a \\| b?" in table
     assert "line one line two" in table
     assert table.splitlines()[2].endswith("|  |")
+
+
+def test_top_chunks_per_doc_keeps_doc_order_and_file_order():
+    import retrieval as rt
+
+    a0, a1, a2, a3 = (rt.Chunk("a.md", i, f"a{i}") for i in range(4))
+    b0 = rt.Chunk("b.md", 0, "b0")
+    bm25 = [(a2, 9.0), (b0, 8.0), (a0, 7.0), (a3, 6.0)]
+    dense = [(a1, 0.9), (a2, 0.8)]
+    out = an.top_chunks_per_doc([bm25, dense], ["a.md", "b.md", "c.md"], 2)
+    assert [(c.doc, c.text) for c in out] == [
+        ("a.md", "a1"),
+        ("a.md", "a2"),
+        ("b.md", "b0"),
+        ("c.md", ""),
+    ]
+    one = an.top_chunks_per_doc([bm25, dense], ["a.md"], 1)
+    assert [c.text for c in one] == [rr.representative_chunks([bm25, dense], ["a.md"])[0].text]
