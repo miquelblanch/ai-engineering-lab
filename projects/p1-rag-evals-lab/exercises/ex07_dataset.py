@@ -23,8 +23,11 @@ is complete before scoring, so evaluate() is the direct tool.
     --chunks-per-doc 3       pass the 3 best chunks of each of the 5 documents
                              instead of 1 (up to 15 passages). The answer cache
                              is keyed by the prompt, so the two modes never mix.
-    --compare FILE           print the per-question change against an earlier
-                             ex07 run (e.g. the 1-chunk baseline).
+    --compare FILE           print the change against an earlier ex07 run on the
+                             same questions (e.g. the 1-chunk baseline).
+    --set holdout            the 80 golden questions the default 20 ("dev") leave
+                             out, to check a change on questions that did not
+                             shape it. Means are also given by corpus.
 
 Run from the repo root (load the key first with lab-openai):
     uv run python projects/p1-rag-evals-lab/exercises/ex07_dataset.py --dry-run
@@ -78,11 +81,27 @@ def to_goldens(questions):
     ]
 
 
-def rows_from(result, types: dict[str, str]) -> list[dict]:
-    """One row per test case: id, type, a score per metric and its reason."""
+def select(questions, which: str):
+    """'dev': the 20 questions of `pick`; 'holdout': every other question."""
+    dev = pick(questions)
+    if which == "dev":
+        return dev
+    ids = {q.id for q in dev}
+    return [q for q in questions if q.id not in ids]
+
+
+def rows_from(result, types: dict[str, str], sources: dict[str, str] | None = None) -> list[dict]:
+    """One row per test case: id, type, corpus, a score per metric and its reason."""
+    sources = sources or {}
     rows = []
     for tr in result.test_results:
-        row = {"id": tr.name, "type": types.get(tr.name, "?"), "scores": {}, "reasons": {}}
+        row = {
+            "id": tr.name,
+            "type": types.get(tr.name, "?"),
+            "source": sources.get(tr.name, "?"),
+            "scores": {},
+            "reasons": {},
+        }
         for md in tr.metrics_data or []:
             name = "Faithfulness" if md.name.startswith("Faithfulness") else md.name
             row["scores"][name] = md.score
@@ -96,11 +115,21 @@ def mean_score(row: dict) -> float:
     return sum(vals) / len(vals) if vals else 0.0
 
 
+def groups(rows: list[dict]) -> list[str]:
+    """Question types, then the corpora present, then 'all'."""
+    srcs = sorted({r.get("source") for r in rows} - {None, "?"})
+    return ["identifier", "semantic", *srcs, "all"]
+
+
+def in_group(row: dict, group: str) -> bool:
+    return group == "all" or group in (row["type"], row.get("source"))
+
+
 def summary(rows: list[dict]) -> dict[str, dict[str, float]]:
-    """Mean of each metric by question type, plus 'all'."""
+    """Mean of each metric by question type and by corpus, plus 'all'."""
     out = {}
-    for group in ("identifier", "semantic", "all"):
-        sel = [r for r in rows if group == "all" or r["type"] == group]
+    for group in groups(rows):
+        sel = [r for r in rows if in_group(r, group)]
         out[group] = {
             m: statistics.mean(r["scores"][m] for r in sel if r["scores"].get(m) is not None)
             for m in METRICS
@@ -118,14 +147,36 @@ def squash(text: str) -> str:
 
 
 def compare(rows: list[dict], before: dict) -> list[str]:
-    """Lines with the change in mean score per question against an earlier run."""
+    """Questions whose mean score changed against an earlier run, then a count."""
     old = {r["id"]: r for r in before["rows"]}
     lines = ["| id | before | after | change |", "|---|---:|---:|---:|"]
+    same = 0
     for r in sorted(rows, key=lambda r: r["id"]):
         if r["id"] in old:
             a, b = mean_score(old[r["id"]]), mean_score(r)
-            mark = "" if abs(b - a) < 0.005 else (" up" if b > a else " **down**")
+            if abs(b - a) < 0.005:
+                same += 1
+                continue
+            mark = " up" if b > a else " **down**"
             lines.append(f"| {r['id']} | {a:.2f} | {b:.2f} | {b - a:+.2f}{mark} |")
+    lines.append(f"\n{same} questions unchanged.")
+    return lines
+
+
+def compare_groups(rows: list[dict], before_rows: list[dict]) -> list[str]:
+    """Recall and passed count per group, before and after."""
+    old = {r["id"]: r for r in before_rows}
+    lines = [
+        "| group | recall before | recall after | passed before | passed after |",
+        "|---|---:|---:|---:|---:|",
+    ]
+    for g in groups(rows):
+        now = [r for r in rows if in_group(r, g)]
+        was = [old[r["id"]] for r in now if r["id"] in old]
+        rec = [
+            summary(x).get("all", {}).get("Contextual Recall") if x else None for x in (was, now)
+        ]
+        lines.append(f"| {g} | {fmt(rec[0])} | {fmt(rec[1])} | {passed(was)} | {passed(now)} |")
     return lines
 
 
@@ -139,6 +190,50 @@ def fmt(v) -> str:
     return "-" if v is None else f"{v:.2f}"
 
 
+def evidence_found(q, passages) -> bool:
+    ev = squash(q.evidence)
+    return bool(ev) and any(ev in squash(c.text) for c in passages)
+
+
+def dry_run(questions, contexts, args) -> None:
+    """Free: where the golden evidence lands, per question or per group."""
+    if len(questions) <= 20:
+        for q in questions:
+            passages = contexts[q.id]
+            hit = "yes" if evidence_found(q, passages) else "no"
+            print(f"\n=== {q.id} ({q.type}) {q.question}")
+            print(f"  {len(passages)} passages; golden evidence in them: {hit}")
+            for i, c in enumerate(passages, 1):
+                print(f"  {'*' if c.doc in q.relevant_docs else ' '}{i}. {c.doc}")
+        print("\n* = document the golden set marks as relevant.")
+    else:
+        one = contexts
+        if args.chunks_per_doc != 1:
+            one = an.retrieve_contexts(questions, chunks_per_doc=1)
+        rows = [
+            {
+                "type": q.type,
+                "source": q.source,
+                "doc": any(c.doc in q.relevant_docs for c in contexts[q.id]),
+                "one": evidence_found(q, one[q.id]),
+                "now": evidence_found(q, contexts[q.id]),
+            }
+            for q in questions
+        ]
+        n = args.chunks_per_doc
+        print(f"\n{len(questions)} questions ({args.set}). How often the golden evidence")
+        print("text is inside the passages the generator would read:\n")
+        head = "| group | questions | relevant doc in top 5 | evidence 1 chunk"
+        print(f"{head} | evidence {n} chunks |")
+        print("|---|---:|---:|---:|---:|")
+        for g in groups(rows):
+            sel = [r for r in rows if in_group(r, g)]
+            c = [sum(r[k] for r in sel) for k in ("doc", "one", "now")]
+            print(f"| {g} | {len(sel)} | {c[0]} | {c[1]} | {c[2]} |")
+        print("\nThe evidence check is literal text matching: a rough upper bound for recall.")
+    print("Dry run: no API calls. Write your prediction, then run without --dry-run.")
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--dry-run", action="store_true")
@@ -147,22 +242,15 @@ def main() -> None:
     p.add_argument("--eur-per-usd", type=float, default=0.86)
     p.add_argument("--chunks-per-doc", type=int, default=1)
     p.add_argument("--compare", type=Path, help="earlier runs/ex07-dataset-*.json to diff against")
+    p.add_argument("--set", default="dev", choices=["dev", "holdout"])
     args = p.parse_args()
 
-    questions = pick(gs.load())
+    questions = select(gs.load(), args.set)
     types = {q.id: q.type for q in questions}
+    sources = {q.id: q.source for q in questions}
     contexts = an.retrieve_contexts(questions, chunks_per_doc=args.chunks_per_doc)
     if args.dry_run:
-        for q in questions:
-            ev = squash(q.evidence)
-            passages = contexts[q.id]
-            hit = any(ev and ev in squash(c.text) for c in passages)
-            print(f"\n=== {q.id} ({q.type}) {q.question}")
-            print(f"  {len(passages)} passages; golden evidence in them: {'yes' if hit else 'no'}")
-            for i, c in enumerate(passages, 1):
-                print(f"  {'*' if c.doc in q.relevant_docs else ' '}{i}. {c.doc}")
-        print("\n* = document the golden set marks as relevant.")
-        print("Dry run: no API calls. Write your prediction, then run without --dry-run.")
+        dry_run(questions, contexts, args)
         return
 
     if not os.environ.get("OPENAI_API_KEY"):
@@ -222,19 +310,25 @@ def main() -> None:
         metrics=metrics,
         display_config=DisplayConfig(print_results=False, show_indicator=True),
     )
-    rows = rows_from(result, types)
+    rows = rows_from(result, types, sources)
     summ = summary(rows)
 
-    print("\n| type | " + " | ".join(METRICS) + " |")
-    print("|---|" + "---:|" * len(METRICS))
+    print("\n| group | " + " | ".join(METRICS) + " | passed |")
+    print("|---|" + "---:|" * (len(METRICS) + 1))
     for group, means in summ.items():
-        print(f"| {group} | " + " | ".join(fmt(means.get(m)) for m in METRICS) + " |")
+        sel = [r for r in rows if in_group(r, group)]
+        cells = " | ".join(fmt(means.get(m)) for m in METRICS)
+        print(f"| {group} | {cells} | {passed(sel)} |")
 
-    print("\n| id | type | " + " | ".join(METRICS) + " | mean |")
-    print("|---|---|" + "---:|" * (len(METRICS) + 1))
-    for r in sorted(rows, key=mean_score):
+    shown = sorted(rows, key=mean_score)
+    if len(rows) > 20:
+        shown = [r for r in shown if mean_score(r) < 1]
+        print(f"\n{len(rows) - len(shown)} questions score 1.00 on every metric; the rest:")
+    print("\n| id | type | corpus | " + " | ".join(METRICS) + " | mean |")
+    print("|---|---|---|" + "---:|" * (len(METRICS) + 1))
+    for r in shown:
         cells = " | ".join(fmt(r["scores"].get(m)) for m in METRICS)
-        print(f"| {r['id']} | {r['type']} | {cells} | {mean_score(r):.2f} |")
+        print(f"| {r['id']} | {r['type']} | {r['source']} | {cells} | {mean_score(r):.2f} |")
 
     print("\nThe three worst:")
     for r in worst(rows):
@@ -248,14 +342,18 @@ def main() -> None:
         before = json.loads(args.compare.read_text(encoding="utf-8"))
         print(f"\nAgainst {args.compare.name} (chunks per doc {before.get('chunks_per_doc', 1)}):")
         print("\n".join(compare(rows, before)))
+        print()
+        print("\n".join(compare_groups(rows, before["rows"])))
         print("\n| all questions | before | after |\n|---|---:|---:|")
         for m in METRICS:
             print(f"| {m} | {fmt(before['summary']['all'].get(m))} | {fmt(summ['all'].get(m))} |")
         print(f"| passed (all metrics >= 0.5) | {passed(before['rows'])} | {passed(rows)} |")
 
-    out = RUNS / f"ex07-dataset-c{args.chunks_per_doc}-{dt.datetime.now():%Y%m%d-%H%M%S}.json"
+    stamp = f"{dt.datetime.now():%Y%m%d-%H%M%S}"
+    out = RUNS / f"ex07-dataset-{args.set}-c{args.chunks_per_doc}-{stamp}.json"
     data = {
         "judge": args.judge,
+        "set": args.set,
         "chunks_per_doc": args.chunks_per_doc,
         "faithfulness": args.faithfulness,
         "generation_eur": gen_eur,

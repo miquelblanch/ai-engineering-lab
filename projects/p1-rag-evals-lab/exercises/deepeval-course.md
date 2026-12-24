@@ -193,6 +193,8 @@ Script: [`ex07_dataset.py`](ex07_dataset.py). 10 identifier + 10 semantic questi
 - Two small drops (q004 0.93, q024 0.97) come from faithfulness on longer answers.
 - 15 passages instead of 5 roughly double the tokens per answer. The 20 questions were the ones used to design the fix: confirm on the 80 unused questions before making 3 chunks the default.
 
+**Run 3, the check on unseen questions (`--set holdout`).** The 80 golden questions the 20 above leave out (Immich 33, Home Assistant 32, Traefik 15), first with 1 chunk and then with 3 and `--compare`. Means and pass counts come out by type and by corpus, to see whether the gain holds outside Traefik, where the fix was designed. The dry run is free and shows, per group, how often the golden evidence text is in the passages with 1 and with 3 chunks. Cost: about 0.20 € for both runs.
+
 **Prediction:** which question type (identifier or semantic) will fill the bottom three.
 
 **Done when:** you have a summary table (mean of each metric by type) and one line on each of the three worst questions.

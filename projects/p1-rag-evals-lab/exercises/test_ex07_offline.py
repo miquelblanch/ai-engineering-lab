@@ -3,6 +3,7 @@
 import os
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -80,5 +81,35 @@ def test_compare_and_passed():
     before = {"rows": [{"id": "q001", "scores": {"a": 0.0, "b": 1.0}}]}
     after = [{"id": "q001", "scores": {"a": 1.0, "b": 1.0}}]
     lines = ex.compare(after, before)
-    assert lines[-1] == "| q001 | 0.50 | 1.00 | +0.50 up |"
+    assert lines[-2] == "| q001 | 0.50 | 1.00 | +0.50 up |"
+    assert lines[-1].strip() == "0 questions unchanged."
     assert ex.passed(before["rows"]) == "0/1" and ex.passed(after) == "1/1"
+
+
+def test_select_holdout_is_the_rest():
+    qs = [
+        SimpleNamespace(id=f"q{i:03d}", type=t)
+        for i, t in enumerate(["identifier"] * 12 + ["semantic"] * 12, 1)
+    ]
+    dev, hold = ex.select(qs, "dev"), ex.select(qs, "holdout")
+    assert len(dev) == 20 and len(hold) == 4
+    assert not {q.id for q in dev} & {q.id for q in hold}
+
+
+def test_summary_and_compare_by_corpus():
+    rows = [
+        {
+            "id": "q1",
+            "type": "identifier",
+            "source": "immich",
+            "scores": {"Contextual Recall": 0.0},
+        },
+        {"id": "q2", "type": "semantic", "source": "traefik", "scores": {"Contextual Recall": 1.0}},
+    ]
+    summ = ex.summary(rows)
+    assert list(summ) == ["identifier", "semantic", "immich", "traefik", "all"]
+    assert summ["immich"]["Contextual Recall"] == 0.0 and summ["all"]["Contextual Recall"] == 0.5
+    after = [dict(r, scores={"Contextual Recall": 1.0}) for r in rows]
+    lines = ex.compare_groups(after, rows)
+    assert "| immich | 0.00 | 1.00 | 0/1 | 1/1 |" in lines
+    assert "| all | 0.50 | 1.00 | 1/2 | 2/2 |" in lines
