@@ -17,10 +17,10 @@ The rule from the retrieval experiments still applies: **write the prediction be
 | ---: | --- | --- | --- | --- |
 | 1 | 1. Fundamentals | P1 answer phase | First test: one metric, three answers | 45 min |
 | 2 | 2. Setup | P1 answer phase | An answer generator over RRF | 60 min |
-| 3 | 7. RAG (lectures 28-29) | P1 answer phase | Contextual precision vs MRR | 45 min |
+| 3 | 7. RAG (lectures 29-30) | P1 answer phase | Contextual precision vs MRR | 45 min |
 | 4 | 7. RAG (lecture 31) | P1 answer phase | Contextual recall and the q083 case | 45 min |
-| 5 | 5. G-Eval (lectures 18-19) | P1 answer phase | A correctness judge, calibrated by hand | 60 min |
-| 6 | 5. G-Eval (lecture 20) | P1 answer phase | Faithfulness: catch planted hallucinations | 45 min |
+| 5 | 5. G-Eval (lectures 19-20) | P1 answer phase | A correctness judge, calibrated by hand | 60 min |
+| 6 | 5. G-Eval (lecture 21) | P1 answer phase | Faithfulness: catch planted hallucinations | 45 min |
 | 7 | 3. Goldens and evals_iterator | Quick review | The golden set as a DeepEval dataset | 45 min |
 | 8 | 8. Synthetic data (lectures 32-33) | Quick review | Synthetic goldens vs hand-written ones | 45 min |
 | 9 | 4. Agent internals and tracing | P2-P3 | Trace the pipeline, blame a component | 60 min |
@@ -79,7 +79,7 @@ My labels from the first run: [`ex02_labels.json`](ex02_labels.json) (6/10 ok; p
 
 ## 3 · Contextual precision vs MRR
 
-**After:** section 7, lectures 28-29.
+**After:** section 7, lectures 29-30.
 
 **Goal:** compare DeepEval's LLM-based retrieval metric with the MRR computed in the first run.
 
@@ -116,7 +116,7 @@ Script: [`ex04_recall_rerank.py`](ex04_recall_rerank.py). It scores three contex
 
 ## 5 · A correctness judge, calibrated by hand
 
-**After:** section 5, lectures 18-19.
+**After:** section 5, lectures 19-20.
 
 **Warm-up (5a):** [`test_ex05_geval_correctness.py`](test_ex05_geval_correctness.py) runs the same G-Eval "Correctness" on exercise 1's three answers to q001, where answer relevancy gave all three a 1.00.
 
@@ -138,12 +138,12 @@ Script: [`ex05_geval_labels.py`](ex05_geval_labels.py). It reads the newest `run
 
 ## 6 · Faithfulness: catch planted hallucinations
 
-**After:** section 5, lecture 20.
+**After:** section 5, lecture 21.
 
 **Goal:** check that the judge catches an answer that adds facts not found in the context.
 
 1. Copy 4 correct answers from exercise 2. In 2 of them, plant a plausible lie, for example a made-up option name or a wrong default value.
-2. Score the 4 with the built-in `FaithfulnessMetric` and with your own faithfulness `GEval` from lecture 20.
+2. Score the 4 with the built-in `FaithfulnessMetric` and with your own faithfulness `GEval` from lecture 21.
 
 Script: [`ex06_faithfulness.py`](ex06_faithfulness.py). It takes q018, q019, q020 and q022 from the newest `runs/answers-*.jsonl`, plants a wrong value in q019 and a made-up option in q022, and scores all 4 against their retrieval context. `--dry-run` is free.
 
