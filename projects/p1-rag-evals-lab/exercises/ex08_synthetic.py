@@ -31,6 +31,9 @@ word overlap, to help spot duplicates.
     --ollama MODEL   generate with a local Ollama model instead of gpt-6-luna
                      (same 5 contexts, nothing leaves the machine, no cost).
                      DeepEval passes Ollama the JSON schema of each answer.
+    --think LEVEL    with --ollama: reasoning on (true), off (false) or a level
+                     (low/medium/high, for models that take one). Unset keeps
+                     the model's default.
 
 Run from the repo root (load the key first with lab-openai):
     uv run python projects/p1-rag-evals-lab/exercises/ex08_synthetic.py --dry-run
@@ -134,18 +137,55 @@ def slug(name: str) -> str:
     return "".join(ch if ch.isalnum() or ch in ".-" else "-" for ch in name)
 
 
+def think_value(raw: str | None):
+    """CLI text -> Ollama's `think`: None (model default), bool, or a level."""
+    if raw is None:
+        return None
+    low = raw.lower()
+    if low in ("true", "false"):
+        return low == "true"
+    if low in ("low", "medium", "high"):
+        return low
+    raise SystemExit(f"--think must be true, false, low, medium or high, not {raw!r}")
+
+
+class _ThinkClient:
+    """Wraps an Ollama client so every chat() call carries `think`.
+
+    DeepEval's OllamaModel builds the chat call itself and has no reasoning
+    setting, so this is the smallest way to pass one.
+    """
+
+    def __init__(self, client, think):
+        self._client, self._think = client, think
+
+    def chat(self, *a, **kw):
+        return self._client.chat(*a, think=self._think, **kw)
+
+    def __getattr__(self, name):
+        return getattr(self._client, name)
+
+
 def synth_model(args):
     """(name, DeepEval model, max concurrent calls) for OpenAI or Ollama."""
     if args.ollama:
         from deepeval.models import OllamaModel
 
-        model = OllamaModel(
+        think = think_value(getattr(args, "think", None))
+
+        class ThinkOllama(OllamaModel):
+            def load_model(self, async_mode: bool = False):
+                client = super().load_model(async_mode)
+                return client if think is None else _ThinkClient(client, think)
+
+        model = ThinkOllama(
             model=args.ollama,
             base_url=args.ollama_url,
             temperature=0,
             generation_kwargs={"num_ctx": args.num_ctx},
         )
-        return args.ollama, model, 1
+        name = args.ollama if think is None else f"{args.ollama}-think-{str(think).lower()}"
+        return name, model, 1
     if not os.environ.get("OPENAI_API_KEY"):
         raise SystemExit("OPENAI_API_KEY is not set: run lab-openai first")
     from deepeval.models import OpenAIModel
@@ -160,6 +200,10 @@ def main() -> None:
     p.add_argument("--ollama", help="local model, e.g. qwen3.6:35b-a3b")
     p.add_argument("--ollama-url", default="http://localhost:11434")
     p.add_argument("--num-ctx", type=int, default=8192, help="Ollama context window")
+    p.add_argument(
+        "--think",
+        help="Ollama reasoning: true, false, or low/medium/high. Unset = model default",
+    )
     args = p.parse_args()
 
     questions = gs.load()

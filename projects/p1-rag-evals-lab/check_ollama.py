@@ -5,7 +5,11 @@ DeepEval's OllamaModel asks for JSON with the answer's schema (Ollama's
 respected and how fast it generates on this machine, with the same call
 DeepEval makes: 3 short prompts, temperature 0.
 
-    uv run python projects/p1-rag-evals-lab/check_ollama.py qwen3.6:35b-a3b qwen3.6:35b-a3b-nvfp4
+    uv run python projects/p1-rag-evals-lab/check_ollama.py muse-glimmer-1.5:30b
+
+Run one model at a time when they are large (`ollama stop MODEL` between runs),
+so two never share the memory. --think sets Ollama's reasoning (true, false,
+or low/medium/high); tokens/s counts reasoning tokens too.
 
 For each model it prints valid JSON n/3, generation speed (tokens per second,
 from Ollama's own eval_count / eval_duration), load time of the first call and
@@ -33,7 +37,7 @@ class QA(BaseModel):
     answer: str
 
 
-def check(client, model: str, num_ctx: int) -> dict:
+def check(client, model: str, num_ctx: int, think=None) -> dict:
     ok, tokens, gen_s, load_s = 0, 0, 0.0, 0.0
     start = time.monotonic()
     for i, prompt in enumerate(PROMPTS):
@@ -42,6 +46,7 @@ def check(client, model: str, num_ctx: int) -> dict:
             messages=[{"role": "user", "content": prompt}],
             format=QA.model_json_schema(),
             options={"temperature": 0, "num_ctx": num_ctx},
+            **({} if think is None else {"think": think}),
         )
         try:
             QA.model_validate_json(r.message.content)
@@ -66,12 +71,16 @@ def main() -> None:
     p.add_argument("models", nargs="+")
     p.add_argument("--url", default="http://localhost:11434")
     p.add_argument("--num-ctx", type=int, default=8192)
+    p.add_argument("--think", help="true, false, low, medium or high; unset = model default")
     args = p.parse_args()
 
     import ollama
 
     client = ollama.Client(host=args.url)
-    rows = [check(client, m, args.num_ctx) for m in args.models]
+    think = None
+    if args.think:
+        think = {"true": True, "false": False}.get(args.think.lower(), args.think.lower())
+    rows = [check(client, m, args.num_ctx, think) for m in args.models]
     print("\n| model | valid JSON | tokens/s | first load (s) | total (s) |")
     print("|---|---:|---:|---:|---:|")
     for r in rows:
