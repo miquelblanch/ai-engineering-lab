@@ -113,3 +113,17 @@ def test_summary_and_compare_by_corpus():
     lines = ex.compare_groups(after, rows)
     assert "| immich | 0.00 | 1.00 | 0/1 | 1/1 |" in lines
     assert "| all | 0.50 | 1.00 | 1/2 | 2/2 |" in lines
+
+
+def test_batches_and_partial_roundtrip(tmp_path, monkeypatch):
+    assert ex.batches(list(range(25)), 10) == [
+        list(range(10)),
+        list(range(10, 20)),
+        list(range(20, 25)),
+    ]
+    monkeypatch.setattr(ex, "RUNS", tmp_path)
+    part = ex.partial_path("holdout", 3, "geval")
+    assert part.name == "ex07-partial-holdout-c3-geval.jsonl"
+    assert ex.load_partial(part) == []
+    part.write_text('{"id": "q005"}\n{"id": "q006"}\n', encoding="utf-8")
+    assert [r["id"] for r in ex.load_partial(part)] == ["q005", "q006"]

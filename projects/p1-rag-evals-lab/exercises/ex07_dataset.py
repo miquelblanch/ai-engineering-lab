@@ -25,6 +25,11 @@ is complete before scoring, so evaluate() is the direct tool.
                              is keyed by the prompt, so the two modes never mix.
     --compare FILE           print the change against an earlier ex07 run on the
                              same questions (e.g. the 1-chunk baseline).
+    --batch 10 --concurrency 4
+                             score the test cases in batches, saving each batch
+                             to runs/ex07-partial-*.jsonl. A network error retries
+                             the batch; if it still fails, run the same command
+                             again and it resumes where it stopped.
     --set holdout            the 80 golden questions the default 20 ("dev") leave
                              out, to check a change on questions that did not
                              shape it. Means are also given by corpus.
@@ -42,6 +47,7 @@ import json
 import os
 import statistics
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -88,6 +94,20 @@ def select(questions, which: str):
         return dev
     ids = {q.id for q in dev}
     return [q for q in questions if q.id not in ids]
+
+
+def partial_path(which: str, chunks: int, faithfulness: str) -> Path:
+    return RUNS / f"ex07-partial-{which}-c{chunks}-{faithfulness}.jsonl"
+
+
+def load_partial(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+
+
+def batches(items: list, size: int) -> list[list]:
+    return [items[i : i + size] for i in range(0, len(items), size)]
 
 
 def rows_from(result, types: dict[str, str], sources: dict[str, str] | None = None) -> list[dict]:
@@ -230,7 +250,8 @@ def dry_run(questions, contexts, args) -> None:
             sel = [r for r in rows if in_group(r, g)]
             c = [sum(r[k] for r in sel) for k in ("doc", "one", "now")]
             print(f"| {g} | {len(sel)} | {c[0]} | {c[1]} | {c[2]} |")
-        print("\nThe evidence check is literal text matching: a rough upper bound for recall.")
+        print("\nThe evidence check is literal text matching, not recall: a paraphrased")
+        print("answer can score recall 1 with 'no' here (q004, q022, q027 in the dev set).")
     print("Dry run: no API calls. Write your prediction, then run without --dry-run.")
 
 
@@ -243,6 +264,8 @@ def main() -> None:
     p.add_argument("--chunks-per-doc", type=int, default=1)
     p.add_argument("--compare", type=Path, help="earlier runs/ex07-dataset-*.json to diff against")
     p.add_argument("--set", default="dev", choices=["dev", "holdout"])
+    p.add_argument("--batch", type=int, default=10)
+    p.add_argument("--concurrency", type=int, default=4)
     args = p.parse_args()
 
     questions = select(gs.load(), args.set)
@@ -259,7 +282,7 @@ def main() -> None:
     import openai
     from deepeval import evaluate
     from deepeval.dataset import EvaluationDataset
-    from deepeval.evaluate.configs import DisplayConfig
+    from deepeval.evaluate.configs import AsyncConfig, DisplayConfig
     from deepeval.metrics import (
         AnswerRelevancyMetric,
         ContextualRecallMetric,
@@ -305,12 +328,40 @@ def main() -> None:
             model=judge,
         )
     metrics = [AnswerRelevancyMetric(model=judge), faith, ContextualRecallMetric(model=judge)]
-    result = evaluate(
-        test_cases=dataset.test_cases,
-        metrics=metrics,
-        display_config=DisplayConfig(print_results=False, show_indicator=True),
-    )
-    rows = rows_from(result, types, sources)
+    RUNS.mkdir(exist_ok=True)
+    part = partial_path(args.set, args.chunks_per_doc, args.faithfulness)
+    rows = load_partial(part)
+    done = {r["id"] for r in rows}
+    todo = [tc for tc in dataset.test_cases if tc.name not in done]
+    if done:
+        print(f"Resuming: {len(done)} already scored in {part.name}, {len(todo)} to go.")
+    groups_of = batches(todo, args.batch)
+    for i, batch in enumerate(groups_of, 1):
+        for attempt in range(1, 4):
+            try:
+                result = evaluate(
+                    test_cases=batch,
+                    metrics=metrics,
+                    async_config=AsyncConfig(max_concurrent=args.concurrency),
+                    display_config=DisplayConfig(print_results=False, show_indicator=True),
+                )
+                break
+            except (openai.APIConnectionError, openai.APITimeoutError) as e:
+                if attempt == 3:
+                    raise SystemExit(
+                        f"Batch {i} failed 3 times ({e}). {len(rows)} cases are saved in "
+                        f"{part.name}: run the same command again to resume."
+                    ) from e
+                wait = 15 * attempt
+                print(f"Batch {i}: {type(e).__name__}, retrying in {wait} s", file=sys.stderr)
+                time.sleep(wait)
+        new = rows_from(result, types, sources)
+        with part.open("a", encoding="utf-8") as f:
+            for r in new:
+                f.write(json.dumps(r) + "\n")
+        rows += new
+        print(f"Batch {i}/{len(groups_of)} saved ({len(rows)}/{len(dataset.test_cases)}).")
+    rows = sorted(rows, key=lambda r: r["id"])
     summ = summary(rows)
 
     print("\n| group | " + " | ".join(METRICS) + " | passed |")
@@ -337,7 +388,6 @@ def main() -> None:
             if (r["scores"].get(m) or 0) < 1:
                 print(f"  {m} {fmt(r['scores'].get(m))}: {r['reasons'].get(m)}")
 
-    RUNS.mkdir(exist_ok=True)
     if args.compare:
         before = json.loads(args.compare.read_text(encoding="utf-8"))
         print(f"\nAgainst {args.compare.name} (chunks per doc {before.get('chunks_per_doc', 1)}):")
@@ -361,6 +411,7 @@ def main() -> None:
         "rows": rows,
     }
     out.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    part.unlink(missing_ok=True)
     print(f"\nGeneration cost this run: {gen_eur:.4f} EUR (cached answers are free).")
     print(f"Full results: {out.relative_to(P1.parents[1])}")
 
