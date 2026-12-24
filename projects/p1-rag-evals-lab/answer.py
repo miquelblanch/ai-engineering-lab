@@ -1,7 +1,7 @@
 """Answer generator: the "G" of the RAG, so P1 has real answers to evaluate.
 
 For each question: BM25 + dense + RRF (exactly as eval_rerank.py), the top 5
-documents with one chunk each (the chunk the reranker reads), and one call to
+documents with their 3 best chunks each (CHUNKS_PER_DOC), and one call to
 gpt-6-luna that must answer from those passages only. Written by hand,
 without a framework:
 
@@ -16,6 +16,13 @@ which the next exercises load as test cases, and a Markdown table to label
 each answer by hand as correct or wrong.
 
     --dry-run   free: picks the questions and shows their passages, no API calls.
+    --chunks-per-doc 1   one chunk per document (the one the reranker reads):
+                         the setup of exercises 2 to 6 and the ex07 baseline.
+
+Why 3 chunks by default: on the 80 golden questions that did not shape the
+change (exercise 7, --set holdout), going from 1 to 3 chunks per document took
+contextual recall from 0.78 to 0.93 and passed cases from 63/80 to 74/80, with
+the gain in all three corpora. It roughly doubles the input tokens per answer.
 
 Run from the repo root (load the key first with lab-openai):
     uv run python projects/p1-rag-evals-lab/answer.py --dry-run
@@ -44,6 +51,7 @@ import retrieval as rt  # noqa: E402
 DEFAULT_MODEL = "gpt-6-luna"
 DEFAULT_EFFORT = "low"
 TOP_K = 5
+CHUNKS_PER_DOC = 3  # 1 reproduces exercises 2-6 and the ex07 baseline
 RUNS = HERE / "runs"
 
 # Default questions: q001 and q083 (known cases), then the first 3 other
@@ -77,8 +85,10 @@ def retrieve_contexts(
     depth: int = 20,
     emb_model: str = "bge-m3",
     ollama_url: str = "http://localhost:11434",
+    chunks_per_doc: int | None = None,
 ) -> dict[str, list[rr.Candidate]]:
-    """The RRF top-k documents per question, one passage each."""
+    """The RRF top-k documents per question, `chunks_per_doc` passages each."""
+    chunks_per_doc = chunks_per_doc or CHUNKS_PER_DOC
     chunks = rt.chunk_corpus(rt.load_corpus())
     bm25 = rt.BM25(chunks)
     print("embedding the corpus (cached after the first run)...", file=sys.stderr)
@@ -88,7 +98,33 @@ def retrieve_contexts(
     for q in questions:
         hits = [bm25.search(q.question), dense.search(q.question)]
         top = rt.rrf([rt.to_doc_ranking(h, depth) for h in hits])[:k]
-        out[q.id] = rr.representative_chunks(hits, top)
+        if chunks_per_doc == 1:
+            out[q.id] = rr.representative_chunks(hits, top)
+        else:
+            out[q.id] = top_chunks_per_doc(hits, top, chunks_per_doc)
+    return out
+
+
+def top_chunks_per_doc(hits, docs: Sequence[str], n: int) -> list[rr.Candidate]:
+    """Up to `n` chunks for each document, in RRF document order.
+
+    A chunk's rank is its best position in any retriever (as in
+    `rerank.representative_chunks`), so n=1 gives the same chunk. Inside a
+    document the chunks keep their order in the file, so the passage reads
+    like the original. Fixes the q083 case: right document, wrong chunk.
+    """
+    best: dict[tuple[str, int], tuple[int, object]] = {}
+    wanted = set(docs)
+    for h in hits:
+        for pos, (c, _) in enumerate(h):
+            key = (c.doc, c.n)
+            if c.doc in wanted and (key not in best or pos < best[key][0]):
+                best[key] = (pos, c)
+    out = []
+    for d in docs:
+        ranked = sorted((v for (doc, _), v in best.items() if doc == d), key=lambda v: v[0])
+        chosen = sorted((c for _, c in ranked[:n]), key=lambda c: c.n)
+        out += [rr.Candidate(d, c.text) for c in chosen] or [rr.Candidate(d, "")]
     return out
 
 
@@ -172,6 +208,7 @@ def main() -> None:
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--ids", help="comma-separated question ids, e.g. q001,q083")
     p.add_argument("--k", type=int, default=TOP_K)
+    p.add_argument("--chunks-per-doc", type=int, default=CHUNKS_PER_DOC)
     p.add_argument("--model", default=DEFAULT_MODEL)
     p.add_argument("--effort", default=DEFAULT_EFFORT, choices=["none", "low", "medium", "high"])
     p.add_argument("--eur-per-usd", type=float, default=0.86)
@@ -179,7 +216,7 @@ def main() -> None:
     args = p.parse_args()
 
     questions = pick(gs.load(), args.ids.split(",") if args.ids else None)
-    contexts = retrieve_contexts(questions, args.k)
+    contexts = retrieve_contexts(questions, args.k, chunks_per_doc=args.chunks_per_doc)
     if args.dry_run:
         for q in questions:
             print(f"\n=== {q.id} ({q.type}) {q.question}")

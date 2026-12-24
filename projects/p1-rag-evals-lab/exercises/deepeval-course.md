@@ -163,6 +163,59 @@ Script: [`ex06_faithfulness.py`](ex06_faithfulness.py). It takes q018, q019, q02
 2. Generate answers with `answer.py`, then evaluate with three metrics: answer relevancy, faithfulness and contextual recall.
 3. Sort by score and read the three worst questions.
 
+Script: [`ex07_dataset.py`](ex07_dataset.py). 10 identifier + 10 semantic questions as `Golden`s, answers from `answer.py` (cached), one `evaluate()` call with the three metrics (faithfulness = the G-Eval from exercise 6; `--faithfulness builtin` for the other). `evals_iterator` is left for exercise 9: in DeepEval 4.3 it scores traces. `--dry-run` is free.
+
+**Result (2026-12-24, judge `gpt-6-luna`, 0.017 USD judging + 0.002 € generation).** Prediction: identifier fills the bottom three. Wrong: the two worst are semantic (q025 0.40, q023 0.53), and third place is a five-way tie at 0.67 (q003, q008 identifier; q021, q026, q027 semantic).
+
+| type | answer relevancy | faithfulness (G-Eval) | contextual recall |
+| --- | ---: | ---: | ---: |
+| identifier | 1.00 | 1.00 | 0.80 |
+| semantic | 0.90 | 0.88 | 0.55 |
+| all | 0.95 | 0.94 | 0.68 |
+
+- Contextual recall is the weak metric: 6 of the 7 questions below 1.00 have recall 0. The retriever, not the generator, is where P1 loses points.
+- The same answer, "I don't know based on the provided documentation.", gets very different scores: answer relevancy 0.00 on q027 but 1.00 on q003, q008 and q025; faithfulness 1.00 on q003 but 0.20 on q025, where the judge says the context did name the circuit breaker.
+- q026 answers with `limit-rps`, which is NGINX vocabulary from the migration guide, not the rate limit middleware's `average` and `burst`. Faithfulness gives it 1.00 because the passage does say that: faithful to the context is not correct.
+- Next: pass 2-3 chunks per document and rerun the same 20 questions: `--chunks-per-doc 3 --compare runs/ex07-dataset-20261224-111521.json`.
+
+**Second run, 3 chunks per document (2026-12-24, 0.031 USD judging + 0.009 € generation).** Prediction: 5 of the 6 questions with recall 0 get fixed. Result: 4 of 6 (q003, q021, q025, q026); q008 and q023 stay at 0.
+
+| all 20 questions | 1 chunk | 3 chunks |
+| --- | ---: | ---: |
+| answer relevancy | 0.95 | 1.00 |
+| faithfulness (G-Eval) | 0.94 | 0.94 |
+| contextual recall | 0.68 | 0.88 |
+| passed (every metric >= 0.5) | 13/20 | 17/20 |
+
+- The fix works where the right document was already retrieved: q003 now answers "401 Unauthorized" and q026 uses the middleware's `average` and `burst` instead of NGINX's `limit-rps`.
+- q008 (429) and q023 (`watch: true`) still miss: the fact is not in the 3 best chunks of the top 5 documents.
+- The answer relevancy rise comes only from q027, which still says "I don't know" (0.00 before, 1.00 now): judge noise, not an improvement. Its faithfulness dropped to 0.20 because the context does mention the entry point redirect.
+- Two small drops (q004 0.93, q024 0.97) come from faithfulness on longer answers.
+- 15 passages instead of 5 roughly double the tokens per answer. The 20 questions were the ones used to design the fix: confirm on the 80 unused questions before making 3 chunks the default.
+
+**Run 3, the check on unseen questions (`--set holdout`).** The 80 golden questions the 20 above leave out (Immich 33, Home Assistant 32, Traefik 15), first with 1 chunk and then with 3 and `--compare`. Means and pass counts come out by type and by corpus, to see whether the gain holds outside Traefik, where the fix was designed. The dry run is free and shows, per group, how often the golden evidence text is in the passages with 1 and with 3 chunks. Cost: about 0.20 € for both runs.
+
+Prediction: a similar improvement to the 20 dev questions (recall +0.15 to +0.25). Dry run: the literal evidence text was in the passages for 42/80 questions with 1 chunk and 67/80 with 3. The 1-chunk run first died at 39% on a DNS error with 20 cases in parallel; `evaluate()` now runs in batches of 10 with 4 in parallel and resumes from `runs/ex07-partial-*.jsonl`.
+
+| group | recall, 1 chunk | recall, 3 chunks | passed, 1 chunk | passed, 3 chunks |
+|---|---:|---:|---:|---:|
+| identifier | 0.78 | 0.96 | 30/38 | 36/38 |
+| semantic | 0.79 | 0.89 | 33/42 | 38/42 |
+| Home Assistant | 0.80 | 0.98 | 26/32 | 32/32 |
+| Immich | 0.73 | 0.86 | 24/33 | 28/33 |
+| Traefik | 0.87 | 0.93 | 13/15 | 14/15 |
+| all | 0.78 | 0.93 | 63/80 | 74/80 |
+
+Answer relevancy 1.00 → 0.98, faithfulness 0.96 → 0.97. Generation of the 80 answers with 3 chunks: 0.029 €. The script does not print the judge cost.
+
+- The gain holds outside Traefik: recall rises in every corpus, most in Home Assistant (0.80 → 0.98, all 32 pass). Exact recall is 0.781 → 0.925 (+0.144), just under the predicted range: the prediction was close.
+- No question goes from passing to failing. The 6 that still fail already failed with 1 chunk: q033, q048 and q058 (recall 0: the fact is not in the 3 best chunks of the top 5 documents), q040 (recall now 1.00, but faithfulness 0.40), q063 and q068.
+- Two answers got worse: q068 now says "I don't know" (answer relevancy 0.00) and q063 says folder names cannot be customized while the context mentions the Storage Label (faithfulness 0.30). More passages give the model more to misread.
+- The identifier/semantic gap of the 20 dev questions (recall 0.80 vs 0.55) does not repeat here (0.78 vs 0.79): with 20 questions it was mostly which questions were picked.
+- The literal evidence check is not a bound on recall: q004, q022 and q027 had "no" there and recall 1.00, because the golden answer paraphrases.
+
+Decision: 3 chunks per document is now the P1 default (`answer.CHUNKS_PER_DOC`). `--chunks-per-doc 1` reproduces exercises 2 to 6 and the 1-chunk baselines.
+
 **Prediction:** which question type (identifier or semantic) will fill the bottom three.
 
 **Done when:** you have a summary table (mean of each metric by type) and one line on each of the three worst questions.
