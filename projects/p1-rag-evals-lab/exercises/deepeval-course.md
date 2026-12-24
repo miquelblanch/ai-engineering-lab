@@ -165,6 +165,19 @@ Script: [`ex06_faithfulness.py`](ex06_faithfulness.py). It takes q018, q019, q02
 
 Script: [`ex07_dataset.py`](ex07_dataset.py). 10 identifier + 10 semantic questions as `Golden`s, answers from `answer.py` (cached), one `evaluate()` call with the three metrics (faithfulness = the G-Eval from exercise 6; `--faithfulness builtin` for the other). `evals_iterator` is left for exercise 9: in DeepEval 4.3 it scores traces. `--dry-run` is free.
 
+**Result (2026-12-24, judge `gpt-6-luna`, 0.017 USD judging + 0.002 € generation).** Prediction: identifier fills the bottom three. Wrong: the two worst are semantic (q025 0.40, q023 0.53), and third place is a five-way tie at 0.67 (q003, q008 identifier; q021, q026, q027 semantic).
+
+| type | answer relevancy | faithfulness (G-Eval) | contextual recall |
+| --- | ---: | ---: | ---: |
+| identifier | 1.00 | 1.00 | 0.80 |
+| semantic | 0.90 | 0.88 | 0.55 |
+| all | 0.95 | 0.94 | 0.68 |
+
+- Contextual recall is the weak metric: 6 of the 7 questions below 1.00 have recall 0. The retriever, not the generator, is where P1 loses points.
+- The same answer, "I don't know based on the provided documentation.", gets very different scores: answer relevancy 0.00 on q027 but 1.00 on q003, q008 and q025; faithfulness 1.00 on q003 but 0.20 on q025, where the judge says the context did name the circuit breaker.
+- q026 answers with `limit-rps`, which is NGINX vocabulary from the migration guide, not the rate limit middleware's `average` and `burst`. Faithfulness gives it 1.00 because the passage does say that: faithful to the context is not correct.
+- Next: pass 2-3 chunks per document and rerun the same 20 questions.
+
 **Prediction:** which question type (identifier or semantic) will fill the bottom three.
 
 **Done when:** you have a summary table (mean of each metric by type) and one line on each of the three worst questions.
