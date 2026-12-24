@@ -178,6 +178,21 @@ Script: [`ex07_dataset.py`](ex07_dataset.py). 10 identifier + 10 semantic questi
 - q026 answers with `limit-rps`, which is NGINX vocabulary from the migration guide, not the rate limit middleware's `average` and `burst`. Faithfulness gives it 1.00 because the passage does say that: faithful to the context is not correct.
 - Next: pass 2-3 chunks per document and rerun the same 20 questions: `--chunks-per-doc 3 --compare runs/ex07-dataset-20261224-111521.json`.
 
+**Second run, 3 chunks per document (2026-12-24, 0.031 USD judging + 0.009 € generation).** Prediction: 5 of the 6 questions with recall 0 get fixed. Result: 4 of 6 (q003, q021, q025, q026); q008 and q023 stay at 0.
+
+| all 20 questions | 1 chunk | 3 chunks |
+| --- | ---: | ---: |
+| answer relevancy | 0.95 | 1.00 |
+| faithfulness (G-Eval) | 0.94 | 0.94 |
+| contextual recall | 0.68 | 0.88 |
+| passed (every metric >= 0.5) | 13/20 | 17/20 |
+
+- The fix works where the right document was already retrieved: q003 now answers "401 Unauthorized" and q026 uses the middleware's `average` and `burst` instead of NGINX's `limit-rps`.
+- q008 (429) and q023 (`watch: true`) still miss: the fact is not in the 3 best chunks of the top 5 documents.
+- The answer relevancy rise comes only from q027, which still says "I don't know" (0.00 before, 1.00 now): judge noise, not an improvement. Its faithfulness dropped to 0.20 because the context does mention the entry point redirect.
+- Two small drops (q004 0.93, q024 0.97) come from faithfulness on longer answers.
+- 15 passages instead of 5 roughly double the tokens per answer. The 20 questions were the ones used to design the fix: confirm on the 80 unused questions before making 3 chunks the default.
+
 **Prediction:** which question type (identifier or semantic) will fill the bottom three.
 
 **Done when:** you have a summary table (mean of each metric by type) and one line on each of the three worst questions.
