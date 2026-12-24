@@ -1,0 +1,33 @@
+{
+  "run": "ex08-synthetic-20261224-140841",
+  "prediction_keep": 4,
+  "first": {
+    "1": "keep",
+    "2": "duplicate",
+    "3": "discard",
+    "4": "keep",
+    "5": "keep",
+    "6": "discard",
+    "7": "keep",
+    "8": "duplicate",
+    "9": "keep",
+    "10": "discard"
+  },
+  "final": {
+    "1": "duplicate",
+    "2": "keep",
+    "3": "discard",
+    "4": "discard",
+    "5": "duplicate",
+    "6": "discard",
+    "7": "keep",
+    "8": "keep",
+    "9": "keep",
+    "10": "discard"
+  },
+  "notes": {
+    "1": "duplicate of 2",
+    "5": "duplicate of q019",
+    "8": "maxResponseBodySize, not q003's maxBodySize"
+  }
+}

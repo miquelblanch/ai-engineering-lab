@@ -241,6 +241,30 @@ Script: [`ex08_synthetic.py`](ex08_synthetic.py). `Synthesizer.generate_goldens_
 
 **Cost:** cap at 10 goldens. Under 0.05 €.
 
+**Result (2026-12-24, run `ex08-synthetic-20261224-140841`):** 0.0078 USD. Prediction: 4 keep, and no kind of golden-set question the LLM could not write.
+
+| # | context | synthetic question (short) | first label | final label |
+|---:|---|---|---|---|
+| 1 | forwardauth, new | 2XX from auth: what happens to the request | keep | duplicate (of 2) |
+| 2 | forwardauth, new | 2XX vs non-2XX, and the original request | duplicate | keep |
+| 3 | acme, new | ACME settings for HTTP validation on `web` | discard | discard |
+| 4 | acme, new | compare YAML and TOML ACME settings | keep | discard |
+| 5 | acme, golden | renewal of 90-day certs + `certificatesDuration` | keep | duplicate (q019) |
+| 6 | acme, golden | why renew unused certs, and "what ACME topic" | discard | discard |
+| 7 | forwardauth, golden | `authRequestHeaders` | keep | keep |
+| 8 | forwardauth, golden | `maxResponseBodySize` and its status | duplicate | keep |
+| 9 | service, golden | when `flushInterval` is bypassed | keep | keep |
+| 10 | service, golden | `servers` vs `strategy` | discard | discard |
+
+First labels 5 keep / 2 duplicate / 3 discard; after review 4 / 2 / 4, which matches the prediction of 4 keep.
+
+- The word-overlap hint did not catch the real duplicates: 5 duplicates q019 with overlap 0.14 against an unrelated question. 8 looked like q003, but q003 is `maxBodySize` (the request) and 8 is `maxResponseBodySize` (the auth server's response): same 401, different option.
+- The "new" contexts did not produce better questions: 1 keep out of 4, against 3 out of 6 for the "golden" ones.
+- Several are two questions in one (5, 6): when an answer fails you can't tell which half.
+- The second prediction does not hold: all 10 use the documentation's words (ForwardAuth, ACME, `flushInterval`). None reads like a user describing a problem in their own words, as q021 or q033 do.
+
+Decision on the ~30 private-vault questions: pending.
+
 ---
 
 ## 9 · Trace the pipeline, blame a component
