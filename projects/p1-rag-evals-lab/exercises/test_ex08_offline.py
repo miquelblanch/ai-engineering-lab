@@ -54,3 +54,27 @@ def test_configured_docs_are_in_the_golden_set():
     used = {d for q in gs.load() for d in q.relevant_docs}
     assert set(ex.DOCS) <= used
     assert sum(ex.DOCS.values()) * ex.PER_CONTEXT == 10
+
+
+def test_slug_and_ollama_model():
+    assert ex.slug("qwen3.6:35b-a3b") == "qwen3.6-35b-a3b"
+    args = SimpleNamespace(
+        ollama="qwen3.6:35b-a3b", ollama_url="http://localhost:11434", num_ctx=8192
+    )
+    name, model, concurrent = ex.synth_model(args)
+    assert name == "qwen3.6:35b-a3b" and concurrent == 1
+    assert model.generation_kwargs == {"num_ctx": 8192}
+
+
+def test_think_value_and_client():
+    assert ex.think_value(None) is None
+    assert ex.think_value("False") is False and ex.think_value("high") == "high"
+
+    class C:
+        def chat(self, **kw):
+            return kw
+
+    wrapped = ex._ThinkClient(C(), "low")
+    assert wrapped.chat(model="m") == {"model": "m", "think": "low"}
+    args = SimpleNamespace(ollama="qwen4:35b-a3b", ollama_url="u", num_ctx=8192, think="false")
+    assert ex.synth_model(args)[0] == "qwen4:35b-a3b-think-false"

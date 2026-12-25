@@ -1,33 +1,61 @@
 {
-  "run": "ex08-synthetic-20261224-140841",
-  "prediction_keep": 4,
-  "first": {
-    "1": "keep",
-    "2": "duplicate",
-    "3": "discard",
-    "4": "keep",
-    "5": "keep",
-    "6": "discard",
-    "7": "keep",
-    "8": "duplicate",
-    "9": "keep",
-    "10": "discard"
+  "gpt-6-luna": {
+    "run": "ex08-synthetic-20261224-140841",
+    "prediction_keep": 4,
+    "first": {
+      "1": "keep",
+      "2": "duplicate",
+      "3": "discard",
+      "4": "keep",
+      "5": "keep",
+      "6": "discard",
+      "7": "keep",
+      "8": "duplicate",
+      "9": "keep",
+      "10": "discard"
+    },
+    "final": {
+      "1": "duplicate",
+      "2": "keep",
+      "3": "discard",
+      "4": "discard",
+      "5": "duplicate",
+      "6": "discard",
+      "7": "keep",
+      "8": "keep",
+      "9": "keep",
+      "10": "discard"
+    },
+    "notes": {
+      "1": "duplicate of 2",
+      "5": "duplicate of q019",
+      "8": "maxResponseBodySize, not q003's maxBodySize"
+    }
   },
-  "final": {
-    "1": "duplicate",
-    "2": "keep",
-    "3": "discard",
-    "4": "discard",
-    "5": "duplicate",
-    "6": "discard",
-    "7": "keep",
-    "8": "keep",
-    "9": "keep",
-    "10": "discard"
-  },
-  "notes": {
-    "1": "duplicate of 2",
-    "5": "duplicate of q019",
-    "8": "maxResponseBodySize, not q003's maxBodySize"
+  "muse-glimmer-1.5:30b": {
+    "run": "ex08-synthetic-muse-glimmer-1.5-30b-20261224-153709",
+    "prediction": "fewer than 4 keep",
+    "procedure": "Miquel judged whether each question is understandable; expected outputs checked against current Traefik docs (master)",
+    "final": {
+      "1": "discard",
+      "2": "discard",
+      "3": "discard",
+      "4": "keep",
+      "5": "keep",
+      "6": "discard",
+      "7": "keep",
+      "8": "duplicate",
+      "9": "duplicate",
+      "10": "discard"
+    },
+    "notes": {
+      "1": "half an answer",
+      "2": "not understandable",
+      "3": "says always for an example",
+      "6": "not understandable",
+      "8": "duplicate of 7",
+      "9": "duplicate of q016",
+      "10": "not understandable"
+    }
   }
 }

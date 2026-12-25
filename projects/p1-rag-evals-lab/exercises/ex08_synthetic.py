@@ -28,6 +28,12 @@ word overlap, to help spot duplicates.
 
     --dry-run   free: shows the 5 contexts and the golden questions of each
                 document, no API calls.
+    --ollama MODEL   generate with a local Ollama model instead of gpt-6-luna
+                     (same 5 contexts, nothing leaves the machine, no cost).
+                     DeepEval passes Ollama the JSON schema of each answer.
+    --think LEVEL    with --ollama: reasoning on (true), off (false) or a level
+                     (low/medium/high, for models that take one). Unset keeps
+                     the model's default.
 
 Run from the repo root (load the key first with lab-openai):
     uv run python projects/p1-rag-evals-lab/exercises/ex08_synthetic.py --dry-run
@@ -126,10 +132,78 @@ def label_table(rows: list[dict]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def slug(name: str) -> str:
+    """A model name safe for a file name: qwen3.6:35b-a3b -> qwen3.6-35b-a3b."""
+    return "".join(ch if ch.isalnum() or ch in ".-" else "-" for ch in name)
+
+
+def think_value(raw: str | None):
+    """CLI text -> Ollama's `think`: None (model default), bool, or a level."""
+    if raw is None:
+        return None
+    low = raw.lower()
+    if low in ("true", "false"):
+        return low == "true"
+    if low in ("low", "medium", "high"):
+        return low
+    raise SystemExit(f"--think must be true, false, low, medium or high, not {raw!r}")
+
+
+class _ThinkClient:
+    """Wraps an Ollama client so every chat() call carries `think`.
+
+    DeepEval's OllamaModel builds the chat call itself and has no reasoning
+    setting, so this is the smallest way to pass one.
+    """
+
+    def __init__(self, client, think):
+        self._client, self._think = client, think
+
+    def chat(self, *a, **kw):
+        return self._client.chat(*a, think=self._think, **kw)
+
+    def __getattr__(self, name):
+        return getattr(self._client, name)
+
+
+def synth_model(args):
+    """(name, DeepEval model, max concurrent calls) for OpenAI or Ollama."""
+    if args.ollama:
+        from deepeval.models import OllamaModel
+
+        think = think_value(getattr(args, "think", None))
+
+        class ThinkOllama(OllamaModel):
+            def load_model(self, async_mode: bool = False):
+                client = super().load_model(async_mode)
+                return client if think is None else _ThinkClient(client, think)
+
+        model = ThinkOllama(
+            model=args.ollama,
+            base_url=args.ollama_url,
+            temperature=0,
+            generation_kwargs={"num_ctx": args.num_ctx},
+        )
+        name = args.ollama if think is None else f"{args.ollama}-think-{str(think).lower()}"
+        return name, model, 1
+    if not os.environ.get("OPENAI_API_KEY"):
+        raise SystemExit("OPENAI_API_KEY is not set: run lab-openai first")
+    from deepeval.models import OpenAIModel
+
+    return args.model, OpenAIModel(model=args.model), 4
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--model", default="gpt-6-luna")
+    p.add_argument("--ollama", help="local model, e.g. qwen3.6:35b-a3b")
+    p.add_argument("--ollama-url", default="http://localhost:11434")
+    p.add_argument("--num-ctx", type=int, default=8192, help="Ollama context window")
+    p.add_argument(
+        "--think",
+        help="Ollama reasoning: true, false, or low/medium/high. Unset = model default",
+    )
     args = p.parse_args()
 
     questions = gs.load()
@@ -152,13 +226,11 @@ def main() -> None:
         print("then run without --dry-run.")
         return
 
-    if not os.environ.get("OPENAI_API_KEY"):
-        raise SystemExit("OPENAI_API_KEY is not set: run lab-openai first")
     os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "YES")
-    from deepeval.models import OpenAIModel
     from deepeval.synthesizer import Synthesizer
 
-    synth = Synthesizer(model=OpenAIModel(model=args.model), max_concurrent=4, cost_tracking=True)
+    model_name, model, concurrent = synth_model(args)
+    synth = Synthesizer(model=model, max_concurrent=concurrent, cost_tracking=not args.ollama)
     goldens = synth.generate_goldens_from_contexts(
         contexts=[c["texts"] for c in contexts],
         max_goldens_per_context=PER_CONTEXT,
@@ -187,10 +259,10 @@ def main() -> None:
 
     RUNS.mkdir(exist_ok=True)
     stamp = f"{dt.datetime.now():%Y%m%d-%H%M%S}"
-    out = RUNS / f"ex08-synthetic-{stamp}.json"
-    cost = getattr(synth, "synthesis_cost", None)
+    out = RUNS / f"ex08-synthetic-{slug(model_name)}-{stamp}.json"
+    cost = None if args.ollama else getattr(synth, "synthesis_cost", None)
     out.write_text(
-        json.dumps({"model": args.model, "cost_usd": cost, "rows": rows}, indent=2) + "\n",
+        json.dumps({"model": model_name, "cost_usd": cost, "rows": rows}, indent=2) + "\n",
         encoding="utf-8",
     )
     md = out.with_suffix(".md")
