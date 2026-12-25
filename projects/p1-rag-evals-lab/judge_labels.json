@@ -1,0 +1,88 @@
+{
+  "labelled_by": "Miquel, by hand, 2026-12-25, before any judge scored these answers",
+  "generator": "gpt-6-luna, effort low, RRF top 5, 3 chunks per document",
+  "criterion": "ok only if the answer says everything the reference says and does not contradict it; not a check of technical truth",
+  "result": "12/20 ok",
+  "labels": {
+    "q006": {
+      "label": "ok",
+      "why": ""
+    },
+    "q008": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q013": {
+      "label": "ok",
+      "why": ""
+    },
+    "q023": {
+      "label": "wrong",
+      "why": "contradicts"
+    },
+    "q024": {
+      "label": "ok",
+      "why": ""
+    },
+    "q025": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q029": {
+      "label": "ok",
+      "why": ""
+    },
+    "q036": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q039": {
+      "label": "ok",
+      "why": ""
+    },
+    "q041": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q047": {
+      "label": "ok",
+      "why": ""
+    },
+    "q048": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q059": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q074": {
+      "label": "ok",
+      "why": ""
+    },
+    "q079": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q088": {
+      "label": "ok",
+      "why": ""
+    },
+    "q090": {
+      "label": "ok",
+      "why": ""
+    },
+    "q091": {
+      "label": "ok",
+      "why": ""
+    },
+    "q097": {
+      "label": "ok",
+      "why": ""
+    },
+    "q100": {
+      "label": "ok",
+      "why": ""
+    }
+  }
+}
