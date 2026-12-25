@@ -99,7 +99,10 @@ def run(
             raise SystemExit("dense retrieval needs an embedder (is Ollama running?)")
         print("embedding the corpus (cached after the first run)...", file=sys.stderr)
         base["dense"] = rt.DenseIndex(
-            chunks, embedder, rt.DEFAULT_CACHE / f"embeddings-{model}.npz"
+            chunks,
+            embedder,
+            rt.DEFAULT_CACHE / f"embeddings-{model}.npz",
+            rt.query_prefix(model),
         )
 
     results = []

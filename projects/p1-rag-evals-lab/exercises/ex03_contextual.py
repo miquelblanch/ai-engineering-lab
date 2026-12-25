@@ -51,7 +51,12 @@ def contexts(questions, k: int, depth: int, emb_model: str, ollama_url: str) -> 
     bm25 = rt.BM25(chunks)
     print("embedding the corpus (cached after the first run)...", file=sys.stderr)
     embedder = rt.ollama_embedder(emb_model, ollama_url)
-    dense = rt.DenseIndex(chunks, embedder, rt.DEFAULT_CACHE / f"embeddings-{emb_model}.npz")
+    dense = rt.DenseIndex(
+        chunks,
+        embedder,
+        rt.DEFAULT_CACHE / f"embeddings-{emb_model}.npz",
+        rt.query_prefix(emb_model),
+    )
     out = []
     for q in questions:
         hits = [bm25.search(q.question), dense.search(q.question)]

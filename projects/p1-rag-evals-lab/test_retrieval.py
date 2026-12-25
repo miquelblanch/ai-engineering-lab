@@ -123,6 +123,21 @@ def test_dense_ranks_by_cosine_and_caches_embeddings(tmp_path):
     assert calls == []  # second build reads everything from the cache
 
 
+def test_query_prefix_goes_on_the_query_only():
+    seen: list[str] = []
+
+    def embed(texts):
+        seen.extend(texts)
+        return [[1.0, 0.0] for _ in texts]
+
+    prefix = rt.query_prefix("qwen3-embedding:0.6b")
+    index = rt.DenseIndex([rt.Chunk("a.md", 0, "a document")], embed, query_prefix=prefix)
+    index.search("a question")
+    assert seen == ["a document", prefix + "a question"]
+    assert prefix.startswith("Instruct: ") and prefix.endswith("\nQuery:")
+    assert rt.query_prefix("bge-m3") == ""
+
+
 def test_summarise_and_table_skip_empty_groups():
     """A --limit run can contain only one question type."""
     one = {"recall@5": 1.0, "MRR": 0.5, "nDCG@10": 0.8}

@@ -130,6 +130,20 @@ Design choices:
 - **Default model `claude-opus-5-5`, effort `low`.** `--model claude-haiku-5-5` is ~40x cheaper and a fair second experiment.
 - **Two providers, one request.** `gpt-*` models go to OpenAI's Responses API with the same system prompt, the same strict JSON schema, no temperature and the same cache. Only the client changes, so a difference in the results is the model's. `gpt-6-luna` costs $0.10 / $0.50 per million tokens (input / output), like Haiku 5.5; its effort also accepts `none` (no reasoning).
 
+## Two embedding models (hypothesis written 2026-12-25, before any run)
+
+`bge-m3` against `qwen3-embedding:0.6b`: same corpus, chunks, questions and metrics, only the model changes. Both have about 0.6B parameters. Qwen3 asks for an instruction in front of the query, not the documents, so `retrieval.query_prefix` adds it.
+
+- **My prediction:** `bge-m3` wins by a wide margin.
+- **What counts as a wide margin:** at least **0.05** MRR for dense search alone, all questions. That is 10 of 100 questions moving from second place to first. Anything smaller is no clear winner.
+
+```bash
+ollama pull qwen3-embedding:0.6b
+uv run python projects/p1-rag-evals-lab/compare_embeddings.py
+```
+
+Caveat: these are Ollama's default downloads, and Qwen's is more compressed (639 MB against 1.2 GB), so this compares the two as I would run them, not at equal precision.
+
 ## Would I use a private chat?
 
 [`chat_compare.py`](chat_compare.py) puts `gpt-6-luna` next to a local model (`muse-glimmer-1.5:30b`), both at reasoning effort `low`: 10 golden questions with their passages and 4 everyday requests without documents. It measures the wait until the first visible word, the total time and the memory, and then shows the answers in blind pairs for me to choose. No LLM judge, and 14 questions only give a first impression.

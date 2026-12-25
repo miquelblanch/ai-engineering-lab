@@ -67,7 +67,12 @@ def candidates_per_question(questions, chunks, embedder, emb_model: str, depth: 
     """BM25, dense and RRF exactly as eval_retrieval.py, plus the passages to rerank."""
     bm25 = rt.BM25(chunks)
     print("embedding the corpus (cached after the first run)...", file=sys.stderr)
-    dense = rt.DenseIndex(chunks, embedder, rt.DEFAULT_CACHE / f"embeddings-{emb_model}.npz")
+    dense = rt.DenseIndex(
+        chunks,
+        embedder,
+        rt.DEFAULT_CACHE / f"embeddings-{emb_model}.npz",
+        rt.query_prefix(emb_model),
+    )
     out = []
     for q in questions:
         hits = {"bm25": bm25.search(q.question), "dense": dense.search(q.question)}
