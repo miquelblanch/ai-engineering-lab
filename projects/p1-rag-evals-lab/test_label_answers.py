@@ -59,3 +59,19 @@ def test_saved_answers_are_reused_without_a_key(tmp_path, monkeypatch):
     questions = an.pick(gs.load(), ["q001", "q002"])
     path.write_text("".join(json.dumps({"id": q.id}) + "\n" for q in questions), encoding="utf-8")
     assert la.generate(questions, path) == [{"id": "q001"}, {"id": "q002"}]
+
+
+def test_round_two_keeps_round_one_and_compares(tmp_path, monkeypatch, capsys):
+    rows = [{"id": i, "question": "?", "golden_answer": "g", "answer": "a"} for i in la.IDS]
+    first = la.LABELS.read_bytes() if la.LABELS.is_file() else None
+    monkeypatch.setattr(la, "generate", lambda _: list(rows))
+    monkeypatch.setattr(la, "ROUND_2", tmp_path / "round2.json")
+    monkeypatch.setattr("builtins.input", lambda _: "y")
+    monkeypatch.setattr(sys, "argv", ["label_answers.py", "--round", "2"])
+    la.main()
+    out = capsys.readouterr().out
+    # Round 1 has 12 ok: 11 of the 15 blind ones, and q024 among the 5 seen.
+    assert "blind answers:           11/15" in out
+    assert "judge's score seen:      1/5" in out
+    assert "q008: wrong -> ok" in out
+    assert (la.LABELS.read_bytes() if la.LABELS.is_file() else None) == first

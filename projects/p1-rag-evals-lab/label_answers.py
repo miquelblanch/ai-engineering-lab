@@ -18,6 +18,9 @@ each. The earlier 10 used 1 chunk per document.
     --dry-run   free: lists the 20 questions, no API calls, no Ollama.
     (no flag)   generates the missing answers, then asks for the labels. Every
                 label is saved as it is typed: run it again to resume.
+    --round 2   labels the same answers again, another day, in another order and
+                without showing the first labels, then compares me with myself.
+                If I don't agree with myself, no judge can agree with me.
 
 Run from the repo root (load the key first with lab-openai):
     uv run python projects/p1-rag-evals-lab/label_answers.py --dry-run
@@ -29,6 +32,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import random
 import sys
 from pathlib import Path
 
@@ -46,6 +50,10 @@ IDS = (
 ).split()
 ANSWERS = an.RUNS / "judge-answers.jsonl"
 LABELS = an.RUNS / "judge-labels.json"
+ROUND_2 = an.RUNS / "judge-labels-round2.json"
+FIRST = HERE / "judge_labels.json"  # the committed first round
+# I read the judge's reasons for these five before round 2, so they are not blind.
+SEEN = "q024 q025 q048 q059 q079".split()
 
 KEYS = {"y": ("ok", ""), "m": ("wrong", "missing"), "c": ("wrong", "contradicts")}
 HELP = (
@@ -130,9 +138,27 @@ def summary(rows: list[dict], labels: dict[str, dict]) -> str:
     return "\n".join([*lines, f"{len(lines)}/{len(rows)} labelled, {ok} ok"])
 
 
+def compare_rounds(first: dict[str, dict], second: dict[str, dict]) -> str:
+    """How often I agree with myself, apart for the answers whose score I had seen."""
+
+    def same(ids: list[str]) -> str:
+        return f"{sum(first[i]['label'] == second[i]['label'] for i in ids)}/{len(ids)}"
+
+    ids = sorted(second)
+    changed = [i for i in ids if first[i]["label"] != second[i]["label"]]
+    lines = [
+        "Me against myself, round 1 against round 2:",
+        f"  blind answers:           {same([i for i in ids if i not in SEEN])}",
+        f"  judge's score seen:      {same([i for i in ids if i in SEEN])}",
+    ]
+    lines += [f"  {i}: {first[i]['label']} -> {second[i]['label']}" for i in changed]
+    return "\n".join(lines)
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--round", type=int, choices=[1, 2], default=1)
     args = p.parse_args()
 
     questions = an.pick(gs.load(), IDS)
@@ -142,7 +168,17 @@ def main() -> None:
         print(f"\n{len(questions)} questions. Dry run: no API calls.")
         return
     rows = generate(questions)
-    print("\n" + summary(rows, label(rows, LABELS)))
+    if args.round == 1:
+        print("\n" + summary(rows, label(rows, LABELS)))
+        return
+    random.Random(2).shuffle(rows)
+    second = label(rows, ROUND_2)
+    if len(second) < len(rows):
+        print(f"\n{len(second)}/{len(rows)} labelled. Run the same command to go on.")
+        return
+    first = json.loads(FIRST.read_text(encoding="utf-8"))["labels"]
+    print("\n" + summary(sorted(rows, key=lambda r: r["id"]), second))
+    print("\n" + compare_rounds(first, second))
 
 
 if __name__ == "__main__":
