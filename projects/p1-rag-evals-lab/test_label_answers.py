@@ -66,7 +66,8 @@ def test_round_two_keeps_round_one_and_compares(tmp_path, monkeypatch, capsys):
     first = la.LABELS.read_bytes() if la.LABELS.is_file() else None
     monkeypatch.setattr(la, "generate", lambda _: list(rows))
     monkeypatch.setattr(la, "ROUND_2", tmp_path / "round2.json")
-    monkeypatch.setattr("builtins.input", lambda _: "y")
+    ask_all = la.label
+    monkeypatch.setattr(la, "label", lambda r, p: ask_all(r, p, ask=lambda _: "y"))
     monkeypatch.setattr(sys, "argv", ["label_answers.py", "--round", "2"])
     la.main()
     out = capsys.readouterr().out
