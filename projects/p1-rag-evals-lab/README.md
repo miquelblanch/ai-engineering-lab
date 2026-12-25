@@ -134,7 +134,7 @@ Design choices:
 
 `bge-m3` against `qwen3-embedding:0.6b`: same corpus, chunks, questions and metrics, only the model changes. Both have about 0.6B parameters. Qwen3 asks for an instruction in front of the query, not the documents, so `retrieval.query_prefix` adds it.
 
-- **My prediction:** `bge-m3` wins by a wide margin.
+- **My prediction:** `bge-m3` wins by a wide margin, because it is more complete and has better benchmarks.
 - **What counts as a wide margin:** at least **0.05** MRR for dense search alone, all questions. That is 10 of 100 questions moving from second place to first. Anything smaller is no clear winner.
 
 ```bash
