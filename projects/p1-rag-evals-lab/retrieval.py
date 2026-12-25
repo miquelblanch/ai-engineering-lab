@@ -155,6 +155,21 @@ class BM25:
 Embedder = Callable[[list[str]], list[list[float]]]
 
 
+# Some models expect an instruction in front of the query (never the documents).
+# Text from the Qwen3-Embedding model card; bge-m3 needs nothing.
+QUERY_PREFIXES = {
+    "qwen3-embedding": (
+        "Instruct: Given a web search query, retrieve relevant passages that answer the query\n"
+        "Query:"
+    ),
+}
+
+
+def query_prefix(model: str) -> str:
+    """Query prefix for an Ollama model name, with or without its `:tag`."""
+    return QUERY_PREFIXES.get(model.split(":")[0], "")
+
+
 def ollama_embedder(
     model: str = "bge-m3", url: str = "http://localhost:11434", batch: int = 32
 ) -> Embedder:
@@ -182,9 +197,16 @@ class DenseIndex:
     changing only the queries, doesn't embed the corpus again.
     """
 
-    def __init__(self, chunks: Sequence[Chunk], embed: Embedder, cache: Path | None = None):
+    def __init__(
+        self,
+        chunks: Sequence[Chunk],
+        embed: Embedder,
+        cache: Path | None = None,
+        query_prefix: str = "",
+    ):
         self.chunks = list(chunks)
         self.embed = embed
+        self.query_prefix = query_prefix
         vectors = self._load_or_embed(
             [c.key for c in self.chunks], [c.text for c in self.chunks], cache
         )
@@ -206,7 +228,7 @@ class DenseIndex:
         return [stored[k] for k in keys]
 
     def scores(self, query: str) -> list[float]:
-        q = _normalise(np.asarray(self.embed([query]), dtype=np.float32))[0]
+        q = _normalise(np.asarray(self.embed([self.query_prefix + query]), dtype=np.float32))[0]
         return (self.matrix @ q).tolist()
 
     def search(self, query: str) -> list[tuple[Chunk, float]]:
