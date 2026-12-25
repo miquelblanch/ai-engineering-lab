@@ -144,6 +144,23 @@ uv run python projects/p1-rag-evals-lab/compare_embeddings.py
 
 Caveat: these are Ollama's default downloads, and Qwen's is more compressed (639 MB against 1.2 GB), so this compares the two as I would run them, not at equal precision.
 
+### Results (2026-12-25)
+
+Mac Mini M4 Pro. The `bge-m3` rows match the first run exactly, so nothing else changed.
+
+| Model | Search | MRR (identifier) | MRR (semantic) | MRR (all) | recall@5 (all) |
+|---|---|---:|---:|---:|---:|
+| bge-m3 | dense | 0.781 | **0.711** | 0.745 | **0.918** |
+| qwen3-embedding:0.6b | dense | **0.814** | 0.699 | **0.754** | 0.893 |
+| bge-m3 | RRF | 0.895 | **0.748** | **0.818** | **0.938** |
+| qwen3-embedding:0.6b | RRF | **0.903** | 0.713 | 0.804 | 0.912 |
+
+- **No clear winner.** In dense search alone Qwen is 0.009 MRR ahead, far below the 0.05 margin.
+- **My prediction was wrong:** `bge-m3` does not win by a wide margin.
+- **The public benchmark did not carry over either.** Qwen's model card puts it 10 points ahead in retrieval (64.6 against 54.6). On these documents the two tie.
+- **A tie on average, not question by question.** With Qwen the first relevant document moves up in 20 questions, down in 18 and stays in 62.
+- **`bge-m3` stays the default.** It is slightly ahead in RRF, which is what the search engine uses, but those gaps (0.014 MRR, 0.026 recall@5) are also small. The reason to stay is that nothing here justifies a change, not that `bge-m3` proved better.
+
 ## Would I use a private chat?
 
 [`chat_compare.py`](chat_compare.py) puts `gpt-6-luna` next to a local model (`muse-glimmer-1.5:30b`), both at reasoning effort `low`: 10 golden questions with their passages and 4 everyday requests without documents. It measures the wait until the first visible word, the total time and the memory, and then shows the answers in blind pairs for me to choose. No LLM judge, and 14 questions only give a first impression.
@@ -192,7 +209,7 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 - An eval harness with pytest + DeepEval: recall@5, MRR, nDCG@10 and faithfulness.
   Practice first: [one exercise per section of the DeepEval course](exercises/deepeval-course.md).
 - Two LLM judges (a local model and Claude) calibrated against 30 of my own labels.
-- Comparisons: dense vs BM25 vs RRF vs reranker, chunk sizes, two embedding models.
+- Comparisons: ~~dense vs BM25 vs RRF vs reranker~~, chunk sizes, ~~two embedding models~~ (done).
 - Traces in Langfuse.
 
 **Case study:** *Does hybrid retrieval actually help?*
