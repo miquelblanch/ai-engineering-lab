@@ -209,6 +209,7 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 - An eval harness with pytest + DeepEval: recall@5, MRR, nDCG@10 and faithfulness.
   Practice first: [one exercise per section of the DeepEval course](exercises/deepeval-course.md).
 - Two LLM judges (a local model and Claude) calibrated against 30 of my own labels.
+  10 labels done in exercise 5; [`label_answers.py`](label_answers.py) collects the other 20, blind to any judge. They measure agreement with the reference answer, not technical truth.
 - Comparisons: ~~dense vs BM25 vs RRF vs reranker~~, chunk sizes, ~~two embedding models~~ (done).
 - Traces in Langfuse.
 
