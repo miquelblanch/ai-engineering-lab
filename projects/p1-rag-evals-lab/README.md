@@ -140,6 +140,32 @@ uv run python projects/p1-rag-evals-lab/chat_compare.py
 uv run python projects/p1-rag-evals-lab/chat_compare.py --vote
 ```
 
+### Results (2026-12-25)
+
+Mac Mini M4 Pro, 64 GB, Ollama 0.40.25. Limits I set before seeing any number, for the first visible word: up to **3 s** is good, up to **10 s** is usable.
+
+| kind | model | n | first word (s), median | worst | total (s), median | worst |
+|---|---|---:|---:|---:|---:|---:|
+| chat | gpt-6-luna | 4 | 0.3 | 1.0 | 1.5 | 2.0 |
+| chat | muse-glimmer-1.5:30b | 4 | 2.2 | 5.0 | 6.3 | 12.6 |
+| rag | gpt-6-luna | 10 | 0.4 | 2.5 | 1.0 | 3.2 |
+| rag | muse-glimmer-1.5:30b | 10 | **29.0** | 41.2 | 30.4 | 43.3 |
+
+The local model takes 22.7 GB and 23.2 s to load after a pause. All the API answers together cost $0.0043.
+
+Blind votes:
+
+| kind | API better | local better | both fine | neither |
+|---|---:|---:|---:|---:|
+| chat | 1 | 2 | 1 | 0 |
+| rag | 3 | 4 | 2 | 1 |
+
+- **Chat without documents: fast enough.** The median is inside the 3 s limit and the worst case inside 10 s, once the model is loaded.
+- **Chat over documents: too slow with this setup.** The wait is reading, not writing: 26.3 s of the 29.0 s median go into reading up to 15 passages. Passing fewer passages should help; not tested.
+- **Quality: no visible gap, and no winner either.** 6 votes to 4 with 14 questions is compatible with chance.
+
+What the votes do not say: I can't judge whether the answers about Traefik, Immich or Home Assistant are technically correct, so the 10 rag votes measure how close each answer is to the reference answer, a criterion I settled just before voting. Only the 4 chat votes are plain preference. One voter, one run per question.
+
 ## Decisions
 
 - **Faithfulness judge: G-Eval, not `FaithfulnessMetric`** (decided 2026-12-24). In [exercise 6](exercises/ex06_faithfulness.py) two lies were planted in correct answers. The built-in metric scored the invented option in q022 1.00: it only flags claims the context contradicts, and a claim the context does not mention counts as "idk" and passes (`penalize_ambiguous_claims=False` by default). The G-Eval with the steps in `ex06_faithfulness.STEPS` scored both lies low (0.10 and 0.40) with no false alarms on the honest answers. It is also the default of [exercise 7](exercises/ex07_dataset.py) (`--faithfulness builtin` keeps the other for comparison).
