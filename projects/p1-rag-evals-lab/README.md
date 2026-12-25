@@ -197,6 +197,21 @@ Blind votes:
 
 What the votes do not say: I can't judge whether the answers about Traefik, Immich or Home Assistant are technically correct, so the 10 rag votes measure how close each answer is to the reference answer, a criterion I settled just before voting. Only the 4 chat votes are plain preference. One voter, one run per question.
 
+## Can I trust the judge?
+
+[`label_answers.py`](label_answers.py) collected 20 labels before any judge scored those answers for correctness, and [`calibrate_judge.py`](calibrate_judge.py) compares a judge with them. The question is only whether the answer says everything the reference says without contradicting it. I marked 12 ok and 8 wrong, so a judge that passed everything unread would agree on 12 of 20, with kappa 0.
+
+| judge | agreement | kappa | too soft | too harsh | cost |
+|---|---:|---:|---|---|---:|
+| gpt-6-luna (2026-12-25) | 15/20 | 0.44 | q025 q048 q059 q079 | q024 | $0.0020 |
+
+- **My prediction was wrong:** I expected 20 of 20.
+- **Agreement does not say who is right.** Reading the five disagreements against the rule, the judge looks right in q024, q025, q059 and q079, and my label in q048. So part of the gap is noise in my own labels.
+- **q048 is the exercise 5 problem again:** the judge's reason names the missing fact, but the score is 0.80 and 0.80 passes.
+- **The labels stay as they were.** Correcting them after reading the judge would inflate the agreement, and only the disagreements have been reviewed: an answer we both got wrong would not show up.
+
+Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 answers: a rough estimate.
+
 ## Decisions
 
 - **Faithfulness judge: G-Eval, not `FaithfulnessMetric`** (decided 2026-12-24). In [exercise 6](exercises/ex06_faithfulness.py) two lies were planted in correct answers. The built-in metric scored the invented option in q022 1.00: it only flags claims the context contradicts, and a claim the context does not mention counts as "idk" and passes (`penalize_ambiguous_claims=False` by default). The G-Eval with the steps in `ex06_faithfulness.STEPS` scored both lies low (0.10 and 0.40) with no false alarms on the honest answers. It is also the default of [exercise 7](exercises/ex07_dataset.py) (`--faithfulness builtin` keeps the other for comparison).
@@ -209,6 +224,7 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 - An eval harness with pytest + DeepEval: recall@5, MRR, nDCG@10 and faithfulness.
   Practice first: [one exercise per section of the DeepEval course](exercises/deepeval-course.md).
 - Two LLM judges (a local model and Claude) calibrated against 30 of my own labels.
+  10 labels done in exercise 5; the other 20 ([`judge_labels.json`](judge_labels.json)) come from [`label_answers.py`](label_answers.py), blind to any judge. [`calibrate_judge.py`](calibrate_judge.py) compares a judge with them. They measure agreement with the reference answer, not technical truth.
 - Comparisons: ~~dense vs BM25 vs RRF vs reranker~~, chunk sizes, ~~two embedding models~~ (done).
 - Traces in Langfuse.
 
