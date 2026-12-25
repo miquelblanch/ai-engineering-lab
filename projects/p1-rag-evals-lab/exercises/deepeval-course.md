@@ -271,6 +271,27 @@ Decision on the ~30 private-vault questions (2026-12-24): **mixed**. About 4 in 
 
 **Run 2, a local model (`--ollama MODEL`).** Same 5 contexts, generated with an Ollama model on the Mac Mini, to check whether local generation keeps the quality before using it on the vault. Free. Label the new table with the same criteria and compare with the 4 / 2 / 4 above.
 
+Result (2026-12-24, `muse-glimmer-1.5:30b`, Ollama on the Mac Mini, model's default reasoning, run `ex08-synthetic-muse-glimmer-1.5-30b-20261224-153709`): about 40 minutes (estimated) and `DEEPEVAL_PER_ATTEMPT_TIMEOUT_SECONDS_OVERRIDE=1800` to avoid DeepEval's per-call timeout. Prediction: fewer than 4 keep.
+
+| # | context | synthetic question (short) | label | why |
+|---:|---|---|---|---|
+| 1 | acme, golden | how `certificatesDuration` configures durations | discard | half an answer |
+| 2 | acme, golden | why renew unused certs "w/o checking usage" | discard | hard to understand |
+| 3 | acme, new | `web` vs `websecure` addresses across formats | discard | says "always" for a config example |
+| 4 | acme, new | rebuild the ACME config step by step | keep | correct and new |
+| 5 | forwardauth, golden | the required field when no optional ones are set | keep | correct and new |
+| 6 | forwardauth, golden | `forwardBody` + `maxBodySize` with chunked streaming | discard | hard to understand |
+| 7 | forwardauth, new | 2XX vs non-2XX from the auth server | keep | correct and new |
+| 8 | forwardauth, new | same as 7, "step-by-step" | duplicate (of 7) | |
+| 9 | service, golden | `strategy` values and default | duplicate (q016) | |
+| 10 | service, golden | "is `servers` req'd" | discard | hard to understand |
+
+3 keep / 2 duplicate / 5 discard, against 4 / 2 / 4 with `gpt-6-luna`. The prediction holds.
+
+- The labelling was not the same as for `gpt-6-luna`: Miquel judged whether each question is understandable, and the expected outputs were checked against the current Traefik documentation (master branch, not the corpus's pinned commit). With 10 questions and a different procedure, 3 vs 4 does not say which model is better.
+- The answers were mostly right. The weak part is how the questions are written: abbreviations such as "w/o", "req'd" or "svc", and several questions in one, that no user would type.
+- Speed: about 40 minutes for 10 goldens locally (the API run time was not recorded). For the vault (~75 generated questions) that is several hours per batch.
+
 ---
 
 ## 9 · Trace the pipeline, blame a component
