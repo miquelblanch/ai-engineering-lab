@@ -1,0 +1,92 @@
+{
+  "labelled_by": "Miquel, by hand, 2026-12-26, other order, first labels not shown",
+  "criterion": "ok only if the answer says everything the reference says and does not contradict it; not a check of technical truth",
+  "result": "17/20 ok",
+  "agreement_with_round_1": {
+    "all": "15/20",
+    "blind": "12/15",
+    "judge_score_seen": "3/5"
+  },
+  "labels": {
+    "q006": {
+      "label": "ok",
+      "why": ""
+    },
+    "q008": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q013": {
+      "label": "ok",
+      "why": ""
+    },
+    "q023": {
+      "label": "ok",
+      "why": ""
+    },
+    "q024": {
+      "label": "ok",
+      "why": ""
+    },
+    "q025": {
+      "label": "ok",
+      "why": ""
+    },
+    "q029": {
+      "label": "ok",
+      "why": ""
+    },
+    "q036": {
+      "label": "ok",
+      "why": ""
+    },
+    "q039": {
+      "label": "ok",
+      "why": ""
+    },
+    "q041": {
+      "label": "ok",
+      "why": ""
+    },
+    "q047": {
+      "label": "ok",
+      "why": ""
+    },
+    "q048": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q059": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q074": {
+      "label": "ok",
+      "why": ""
+    },
+    "q079": {
+      "label": "ok",
+      "why": ""
+    },
+    "q088": {
+      "label": "ok",
+      "why": ""
+    },
+    "q090": {
+      "label": "ok",
+      "why": ""
+    },
+    "q091": {
+      "label": "ok",
+      "why": ""
+    },
+    "q097": {
+      "label": "ok",
+      "why": ""
+    },
+    "q100": {
+      "label": "ok",
+      "why": ""
+    }
+  }
+}

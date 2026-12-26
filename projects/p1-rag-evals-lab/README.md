@@ -210,6 +210,8 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 - **q048 is the exercise 5 problem again:** the judge's reason names the missing fact, but the score is 0.80 and 0.80 passes.
 - **The labels stay as they were.** Correcting them after reading the judge would inflate the agreement, and only the disagreements have been reviewed: an answer we both got wrong would not show up.
 
+**Do I agree with myself?** A day later I labelled the same 20 answers again, in another order and without seeing the first labels: 15 of 20 match, or 12 of 15 counting only the answers whose judge score I had not seen. All five changes go from wrong to ok. So my labels are not firm enough yet to rank judges, and [`settle_labels.py`](settle_labels.py) goes through the five again one fact at a time. Second round: [`judge_labels_round2.json`](judge_labels_round2.json).
+
 Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 answers: a rough estimate.
 
 ## Decisions
