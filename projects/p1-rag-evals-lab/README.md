@@ -304,8 +304,22 @@ q083, Mac Mini M4 Pro, one run each:
 
 My prediction was 90% with 5 chunks, and it is 73 of 80 (91%). That is 6 more than with 3, above the 4 the rule asks for, so the change earns a paid test with real answers: [`compare_chunks.py`](compare_chunks.py). Those 80 questions had been used once before, to confirm 3 chunks against 1, but none of them suggested trying 5.
 
+**With real answers, 3 chunks stay.** `gpt-6-luna` answered the 80 questions with each setting and the local judge scored them (2026-12-26):
+
+| chunks per document | answers that pass | cost per 1,000 answers |
+|---:|---:|---:|
+| 3 | 65/80 | $0.42 |
+| 5 | 67/80 | $0.64 |
+
+- **Net gain +2, and the rule asked for 4.** Three questions pass only with 5 (q033, q057, q082) and one only with 3 (q011). A gap this small can be chance, for 52% more cost.
+- **My prediction was 90% with 5 chunks, and it is 84%.** The evidence arrives in 73 questions, but only 67 answers pass: getting the fact to the model is not enough.
+- **q008 still fails.** The rule decides for the whole set, not for the question that started this.
+- **Next suspect: how documents are cut.** `retrieval.chunk` treats `#` comments inside code blocks as headings: 524 of the 4,247 cuts, in 105 of the 364 documents. That is where the near-empty configuration chunks of q008 come from. Not fixed here, because it changes every retrieval number above.
+- **Limits:** one run per question, and the judge can be wrong too.
+
 ## Decisions
 
+- **3 chunks per document confirmed against 5** (decided 2026-12-26, by the rule in [`chunks_needed.py`](chunks_needed.py)): 65 against 67 of 80, short of the 4 extra passes it asked for.
 - **Correctness judge: `muse-glimmer-1.5:30b` with `--think low`, pass mark 0.9** (decided 2026-12-26, by the rule in [`judges.py`](judges.py)). It ties with `gpt-6-luna` on the planted errors, costs nothing per answer and sends nothing outside the machine. Exercises already run keep the judge and the 0.8 pass mark they used.
 - **Faithfulness judge: G-Eval, not `FaithfulnessMetric`** (decided 2026-12-24). In [exercise 6](exercises/ex06_faithfulness.py) two lies were planted in correct answers. The built-in metric scored the invented option in q022 1.00: it only flags claims the context contradicts, and a claim the context does not mention counts as "idk" and passes (`penalize_ambiguous_claims=False` by default). The G-Eval with the steps in `ex06_faithfulness.STEPS` scored both lies low (0.10 and 0.40) with no false alarms on the honest answers. It is also the default of [exercise 7](exercises/ex07_dataset.py) (`--faithfulness builtin` keeps the other for comparison).
 - **3 chunks per document** passed to the generator (`answer.CHUNKS_PER_DOC`), after the check on the 80 holdout questions in exercise 7.
