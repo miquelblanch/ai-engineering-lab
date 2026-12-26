@@ -1,0 +1,32 @@
+{
+  "labelled_by": "Miquel, by hand, 2026-12-26, one fact at a time (settle_labels.py)",
+  "status": "partial: the 5 answers that changed between rounds; the other 15 follow with --all",
+  "limit": "unsure means I could not tell because of the technical content, not because of the rule",
+  "labels": {
+    "q023": {
+      "label": "unsure",
+      "facts": "y?",
+      "contradicts": "n"
+    },
+    "q025": {
+      "label": "ok",
+      "facts": "yy",
+      "contradicts": "n"
+    },
+    "q036": {
+      "label": "ok",
+      "facts": "yyyy",
+      "contradicts": "n"
+    },
+    "q041": {
+      "label": "unsure",
+      "facts": "??",
+      "contradicts": "?"
+    },
+    "q079": {
+      "label": "ok",
+      "facts": "yyy",
+      "contradicts": "n"
+    }
+  }
+}

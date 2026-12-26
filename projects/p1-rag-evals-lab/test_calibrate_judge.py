@@ -76,3 +76,19 @@ def test_mismatched_files_stop(tmp_path):
     answers.write_text('{"id": "q001"}\n', encoding="utf-8")
     with pytest.raises(SystemExit):
         cj.load_rows(answers)
+
+
+def test_unsure_answers_are_left_out_and_named():
+    clear, unsure = cj.split_unsure(rows([("ok", True), ("unsure", True), ("wrong", False)]))
+    assert [r["id"] for r in clear] == ["q0", "q2"]
+    assert unsure == ["q1"]
+    assert "Agreement: 2/2" in cj.report(clear)
+
+
+def test_partial_labels_are_rejected(tmp_path):
+    answers = tmp_path / "answers.jsonl"
+    answers.write_text("".join(f'{{"id": "{i}"}}\n' for i in la.IDS), encoding="utf-8")
+    partial = tmp_path / "partial.json"
+    partial.write_text('{"labels": {"q023": {"label": "unsure"}}}', encoding="utf-8")
+    with pytest.raises(SystemExit):
+        cj.load_rows(answers, partial)

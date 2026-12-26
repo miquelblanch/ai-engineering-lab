@@ -212,6 +212,10 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 
 **Do I agree with myself?** A day later I labelled the same 20 answers again, in another order and without seeing the first labels: 15 of 20 match, or 12 of 15 counting only the answers whose judge score I had not seen. All five changes go from wrong to ok. So my labels are not firm enough yet to rank judges, and [`settle_labels.py`](settle_labels.py) goes through the five again one fact at a time. Second round: [`judge_labels_round2.json`](judge_labels_round2.json).
 
+**Settled so far, fact by fact:** q025, q036 and q079 are ok; q023 and q041 stay "unsure" ([`judge_labels_settled.json`](judge_labels_settled.json)).
+
+**A limit of these labels:** what I find hard is the technical content, not the rule. Comparing with a reference avoids judging whether an answer is true, but I still have to recognise the same fact in other words. "Unsure" answers are left out of the comparison and counted apart. They are probably the harder ones, so the result will only speak for the answers I could judge.
+
 Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 answers: a rough estimate.
 
 ## Decisions

@@ -12,6 +12,10 @@ It reports three things:
     mistakes    too soft (passes an answer I marked wrong) or
                 too harsh (fails an answer I marked ok)
 
+Answers I labelled "unsure" are left out and counted apart. They are likely the
+harder ones, so the agreement speaks only for answers I could judge.
+
+    --labels FILE    which labels to compare with (default: the first round).
     --dry-run        free: checks that answers and labels match, no judge calls.
     --ollama MODEL   a local judge instead of gpt-6-luna (--think as in ex08).
 
@@ -53,6 +57,14 @@ def load_rows(answers: Path = la.ANSWERS, labels: Path = LABELS) -> list[dict]:
     if {r["id"] for r in rows} != set(mine):
         raise SystemExit(f"{answers.name} and {labels.name} hold different questions")
     return [{**r, "my_label": mine[r["id"]]["label"]} for r in rows]
+
+
+def split_unsure(rows: list[dict]) -> tuple[list[dict], list[str]]:
+    """The rows with a clear label, and the ids of those I could not judge."""
+    clear = [r for r in rows if r["my_label"] != "unsure"]
+    if not clear:
+        raise SystemExit("every label is unsure: nothing to compare")
+    return clear, sorted(r["id"] for r in rows if r["my_label"] == "unsure")
 
 
 def kappa(rows: list[dict]) -> float | None:
@@ -150,6 +162,7 @@ def geval_measure(model):
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--labels", type=Path, default=LABELS)
     p.add_argument("--model", default="gpt-6-luna")
     p.add_argument("--ollama", help="local judge, e.g. muse-glimmer-1.5:30b")
     p.add_argument("--ollama-url", default="http://localhost:11434")
@@ -157,9 +170,12 @@ def main() -> None:
     p.add_argument("--think", help="Ollama reasoning: true, false, or low/medium/high")
     args = p.parse_args()
 
-    rows = load_rows()
+    every = load_rows(labels=args.labels)
+    rows, unsure = split_unsure(every)
     ok = sum(r["my_label"] == "ok" for r in rows)
     print(f"{len(rows)} answers: you marked {ok} ok and {len(rows) - ok} wrong.")
+    if unsure:
+        print(f"Left out, you were not sure: {len(unsure)} of {len(every)}  {' '.join(unsure)}")
     if args.dry_run:
         print("Dry run: no judge calls.")
         return
