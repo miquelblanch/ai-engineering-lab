@@ -225,7 +225,19 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 
 **A limit of these labels:** what I find hard is the technical content, not the rule. Comparing with a reference avoids judging whether an answer is true, but I still have to recognise the same fact in other words. "Unsure" answers are left out of the comparison and counted apart. They are probably the harder ones, so the result will only speak for the answers I could judge.
 
-**Next: planted errors.** [`planted_errors.py`](planted_errors.py) takes the labeller out. For 17 questions it holds an intact answer, one with a fact removed and one with a fact changed, so the truth is known by construction, and counts the errors the judge misses and the good answers it fails. The answers are hand-written and tidier than real ones. Not run yet.
+### Planted errors
+
+[`planted_errors.py`](planted_errors.py) takes the labeller out. For 17 questions it holds an intact answer, one with a fact removed and one with a fact changed, so the truth is known by construction. My prediction: it catches 9 out of 10 damaged answers.
+
+| gpt-6-luna, 2026-12-26 | should | right | average score | lowest | highest |
+|---|---|---:|---:|---:|---:|
+| intact | pass | 17/17 | 1.00 | 1.00 | 1.00 |
+| missing a fact | fail | 14/17 | 0.67 | 0.50 | 0.80 |
+| changed fact | fail | 17/17 | 0.12 | 0.00 | 0.20 |
+
+- **It catches 31 of 34, as predicted, with no false alarms.** Cost: $0.0047.
+- **The three it misses are omissions scored exactly 0.80**, the pass mark. In all three the judge's reason names the missing fact: it sees the error and passes it anyway.
+- **Limits:** the answers are hand-written, tidier than real ones, with a single error each. One run.
 
 Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 answers: a rough estimate.
 

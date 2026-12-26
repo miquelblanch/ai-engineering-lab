@@ -20,6 +20,11 @@ damaged one has a single error. A judge that fails here will not do better on
 real answers; one that does well here still has to prove it there. The texts
 were written by Claude, so a Claude judge would be reading its own prose.
 
+    --set confirm    20 other questions (planted_confirm.py), to check the stricter
+                     0.9 pass mark that the first set suggested. Fixed before
+                     running it: 0.9 replaces 0.8 only if it catches at least 36
+                     of the 40 damaged answers and passes at least 38 of the 40
+                     good ones. Otherwise the pass mark is not the way out.
     --dry-run        free: shows all the answers, grouped by question.
     --ollama MODEL   a local judge instead of gpt-6-luna.
 
@@ -45,8 +50,12 @@ import calibrate_judge as cj  # noqa: E402
 import ex05_geval_labels as ex5  # noqa: E402
 import ex08_synthetic as ex8  # noqa: E402
 import golden_set as gs  # noqa: E402
+import planted_confirm as pc  # noqa: E402
 
 KINDS = ("intact", "missing", "changed")
+GOOD = ("intact", "padded")
+CONFIRM_THRESHOLD = 0.9
+MIN_CAUGHT, MIN_PASSED = 36, 38  # of 40 and 40
 
 # question id -> (intact, missing one fact, one fact changed)
 PLANTED = {
@@ -164,7 +173,7 @@ PLANTED = {
 }
 
 
-def build_rows(questions: list[gs.Question]) -> list[dict]:
+def build_rows(questions: list[gs.Question], planted=None, kinds=KINDS) -> list[dict]:
     """One row per answer; `my_label` is the truth by construction."""
     by_id = {q.id: q for q in questions}
     return [
@@ -174,11 +183,38 @@ def build_rows(questions: list[gs.Question]) -> list[dict]:
             "question": by_id[qid].question,
             "golden_answer": by_id[qid].answer,
             "answer": text,
-            "my_label": "ok" if kind == "intact" else "wrong",
+            "my_label": "ok" if kind in GOOD else "wrong",
         }
-        for qid, texts in PLANTED.items()
-        for kind, text in zip(KINDS, texts, strict=True)
+        for qid, texts in (planted or PLANTED).items()
+        for kind, text in zip(kinds, texts, strict=True)
     ]
+
+
+def at_threshold(rows: list[dict], threshold: float) -> list[dict]:
+    """The same scores with another pass mark: no new judge calls."""
+    return [{**r, "judge_pass": r["score"] >= threshold} for r in rows]
+
+
+def counts(rows: list[dict]) -> tuple[int, int, int, int]:
+    """(damaged caught, damaged, good passed, good)."""
+    good = [r for r in rows if r["my_label"] == "ok"]
+    bad = [r for r in rows if r["my_label"] == "wrong"]
+    caught = sum(not r["judge_pass"] for r in bad)
+    return caught, len(bad), sum(r["judge_pass"] for r in good), len(good)
+
+
+def verdict(rows: list[dict]) -> str:
+    """Both pass marks side by side, and the decision by the rule set beforehand."""
+    lines = ["| pass mark | errors caught | good answers passed |", "|---|---:|---:|"]
+    for t in (ex5.THRESHOLD, CONFIRM_THRESHOLD):
+        caught, bad, passed, good = counts(at_threshold(rows, t))
+        lines.append(f"| {t} | {caught}/{bad} | {passed}/{good} |")
+    keep = caught >= MIN_CAUGHT and passed >= MIN_PASSED
+    lines.append(
+        f"\nRule fixed beforehand (caught >= {MIN_CAUGHT}, passed >= {MIN_PASSED}): "
+        f"{'met, 0.9 replaces 0.8' if keep else 'not met, 0.8 stays'}"
+    )
+    return "\n".join(lines)
 
 
 def report(rows: list[dict]) -> str:
@@ -187,11 +223,11 @@ def report(rows: list[dict]) -> str:
         "| answers | should | right | average score | lowest | highest |",
         "|---|---|---:|---:|---:|---:|",
     ]
-    for kind in KINDS:
+    for kind in dict.fromkeys(r["kind"] for r in rows):
         sel = [r for r in rows if r["kind"] == kind]
         scores = [r["score"] for r in sel]
         right = sum((r["my_label"] == "ok") == r["judge_pass"] for r in sel)
-        should = "pass" if kind == "intact" else "fail"
+        should = "pass" if kind in GOOD else "fail"
         lines.append(
             f"| {kind} | {should} | {right}/{len(sel)} | {sum(scores) / len(sel):.2f} "
             f"| {min(scores):.2f} | {max(scores):.2f} |"
@@ -217,6 +253,7 @@ def report(rows: list[dict]) -> str:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--dry-run", action="store_true")
+    p.add_argument("--set", choices=["first", "confirm"], default="first")
     p.add_argument("--model", default="gpt-6-luna")
     p.add_argument("--ollama", help="local judge, e.g. muse-glimmer-1.5:30b")
     p.add_argument("--ollama-url", default="http://localhost:11434")
@@ -224,7 +261,8 @@ def main() -> None:
     p.add_argument("--think", help="Ollama reasoning: true, false, or low/medium/high")
     args = p.parse_args()
 
-    rows = build_rows(gs.load())
+    confirm = args.set == "confirm"
+    rows = build_rows(gs.load(), *((pc.CONFIRM, pc.KINDS) if confirm else ()))
     if args.dry_run:
         for r in rows:
             if r["kind"] == "intact":
@@ -234,9 +272,13 @@ def main() -> None:
         return
     os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "YES")
     name, model, _ = ex8.synth_model(args)
-    path = an.RUNS / f"planted-scores-{ex8.slug(name)}.jsonl"
+    path = an.RUNS / f"planted-{args.set}-{ex8.slug(name)}.jsonl"
     scored = cj.judge_rows(rows, cj.geval_measure(model), path)
-    print(f"\nJudge: {name}\n\n{report(scored)}")
+    if confirm:
+        print(f"\nJudge: {name}, pass mark {CONFIRM_THRESHOLD}")
+        print(f"\n{report(at_threshold(scored, CONFIRM_THRESHOLD))}\n\n{verdict(scored)}")
+    else:
+        print(f"\nJudge: {name}\n\n{report(scored)}")
     print(f"\nCost: {sum(r['cost_usd'] or 0 for r in scored):.4f} USD")
 
 
