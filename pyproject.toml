@@ -17,6 +17,7 @@ dev = [
 p1 = [
     "anthropic>=2.14",
     "deepeval>=4.3.6",
+    "langfuse>=5.3.0",
     "numpy>=2.0",
     "ollama>=0.6.5",
     "openai>=3.60",

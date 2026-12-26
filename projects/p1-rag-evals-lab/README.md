@@ -262,6 +262,20 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 
 Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 answers: a rough estimate.
 
+## What happens inside one question
+
+[`trace_question.py`](trace_question.py) runs one question and records its steps in a Langfuse running on the Mac Mini: **search** (passages found), **answer** (prompt, text, tokens and cost) and **judge** (the correctness score). The score says that something failed; the trace helps to see at which step.
+
+- **My prediction (2026-12-26, before any trace):** answering takes longest.
+- Loading the local models and preparing the indexes stay out of the trace, and the answer cache is not used, so the times are real.
+
+```bash
+uv run --group p1 python projects/p1-rag-evals-lab/trace_question.py --dry-run
+uv run --group p1 python projects/p1-rag-evals-lab/trace_question.py --ids q083
+```
+
+No results yet.
+
 ## Decisions
 
 - **Correctness judge: `muse-glimmer-1.5:30b` with `--think low`, pass mark 0.9** (decided 2026-12-26, by the rule in [`judges.py`](judges.py)). It ties with `gpt-6-luna` on the planted errors, costs nothing per answer and sends nothing outside the machine. Exercises already run keep the judge and the 0.8 pass mark they used.
