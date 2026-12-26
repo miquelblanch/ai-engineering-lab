@@ -250,12 +250,21 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 - **On the 17 real answers with a settled label, 0.9 agrees in 14 and 0.8 in 15.** The extra disagreement is q048, where the judge names a missing fact. Those labels are too noisy and one-sided to overrule the planted test.
 - **The exam is too easy to rank good judges.** With 80 of 80, no model can score higher, so it can only show that a cheaper or a local judge is good enough. It does not show that Luna is the best judge, nor that it is right 100% of the time on real answers.
 
-**Next: is a local judge good enough?** [`judges.py`](judges.py) holds the candidates and the rule to choose between them, both fixed before the first of them took the exam. After Luna's result a dearer model can't be chosen, so Terra, Sonnet, Gemini and DeepSeek (`deepseek-flash`, $0.15 / $0.60 off-peak) are not worth running. The local model costs nothing per answer, and the private vault needs a local judge anyway. It runs with `--think low`, set before its exam.
+**Is a local judge good enough? Yes.** [`judges.py`](judges.py) holds the candidates and the rule to choose between them, both fixed before the first of them took the exam. After Luna's result a dearer model can't be chosen, so Terra, Sonnet, Gemini and DeepSeek (`deepseek-flash`, $0.15 / $0.60 off-peak) are not worth running. The local model costs nothing per answer, and the private vault needs a local judge anyway. It runs with `--think low`, set before its exam.
+
+| pass mark 0.9, 2026-12-26 | errors caught | good answers passed | caught at 0.8 | s per answer, median (worst) | cost |
+|---|---:|---:|---:|---:|---:|
+| gpt-6-luna | 40/40 | 40/40 | 32/40 | not recorded | $0.0074 |
+| muse-glimmer-1.5:30b, `--think low`, Mac Mini | 40/40 | 40/40 | 38/40 | 4.3 (29.8) | $0 |
+
+- **The rule picks the local model:** same result, lower price. My prediction was 37 and 38.
+- **Not tested yet:** the local judge has not scored the real labelled answers, nor anything from the vault. One run each.
 
 Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 answers: a rough estimate.
 
 ## Decisions
 
+- **Correctness judge: `muse-glimmer-1.5:30b` with `--think low`, pass mark 0.9** (decided 2026-12-26, by the rule in [`judges.py`](judges.py)). It ties with `gpt-6-luna` on the planted errors, costs nothing per answer and sends nothing outside the machine. Exercises already run keep the judge and the 0.8 pass mark they used.
 - **Faithfulness judge: G-Eval, not `FaithfulnessMetric`** (decided 2026-12-24). In [exercise 6](exercises/ex06_faithfulness.py) two lies were planted in correct answers. The built-in metric scored the invented option in q022 1.00: it only flags claims the context contradicts, and a claim the context does not mention counts as "idk" and passes (`penalize_ambiguous_claims=False` by default). The G-Eval with the steps in `ex06_faithfulness.STEPS` scored both lies low (0.10 and 0.40) with no false alarms on the honest answers. It is also the default of [exercise 7](exercises/ex07_dataset.py) (`--faithfulness builtin` keeps the other for comparison).
 - **3 chunks per document** passed to the generator (`answer.CHUNKS_PER_DOC`), after the check on the 80 holdout questions in exercise 7.
 - **Private-vault questions: mixed** (decided 2026-12-24, [exercise 8](exercises/ex08_synthetic.py)). Identifier questions come from DeepEval's `Synthesizer` on a local model and are filtered by hand; semantic questions are written by hand. In the test 4 of 10 synthetic questions were usable, and none read like a user describing a problem.
@@ -265,7 +274,7 @@ Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 ans
 - ~~A hand-labelled golden set~~ Done: [100 questions](golden/README.md), 48 built around exact identifiers and 52 in plain language, each with its source document and a verbatim quote.
 - An eval harness with pytest + DeepEval: recall@5, MRR, nDCG@10 and faithfulness.
   Practice first: [one exercise per section of the DeepEval course](exercises/deepeval-course.md).
-- Two LLM judges (a local model and Claude) calibrated against 30 of my own labels.
+- ~~Two LLM judges calibrated against 30 of my own labels~~ Done with `gpt-6-luna` and a local model instead of Claude, and with planted errors, because my labels were not firm enough.
   10 labels done in exercise 5; the other 20 ([`judge_labels.json`](judge_labels.json)) come from [`label_answers.py`](label_answers.py), blind to any judge. [`calibrate_judge.py`](calibrate_judge.py) compares a judge with them. They measure agreement with the reference answer, not technical truth.
 - Comparisons: ~~dense vs BM25 vs RRF vs reranker~~, chunk sizes, ~~two embedding models~~ (done).
 - Traces in Langfuse.
