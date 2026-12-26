@@ -212,9 +212,20 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 
 **Do I agree with myself?** A day later I labelled the same 20 answers again, in another order and without seeing the first labels: 15 of 20 match, or 12 of 15 counting only the answers whose judge score I had not seen. All five changes go from wrong to ok. So my labels are not firm enough yet to rank judges, and [`settle_labels.py`](settle_labels.py) goes through the five again one fact at a time. Second round: [`judge_labels_round2.json`](judge_labels_round2.json).
 
-**Settled so far, fact by fact:** q025, q036 and q079 are ok; q023 and q041 stay "unsure" ([`judge_labels_settled.json`](judge_labels_settled.json)).
+**All 20 settled fact by fact** ([`judge_labels_settled.json`](judge_labels_settled.json)): 16 ok, 1 wrong, 3 unsure. The same judge scores, against each set of labels:
+
+| my labels | ok / wrong / unsure | agreement | kappa | passing everything would give |
+|---|---|---:|---:|---:|
+| first round | 12 / 8 / 0 | 15/20 | 0.44 | 12/20 |
+| second round | 17 / 3 / 0 | 14/20 | 0.08 | 17/20 |
+| fact by fact | 16 / 1 / 3 | 15/17 | 0.45 | 16/17 |
+
+- **These labels can't tell whether the judge catches errors.** Only one answer is wrong, so passing everything unread would beat the judge.
+- **Going fact by fact did not remove every labelling mistake.** In q024 I marked the 5 s timeout as present, and the answer says it does not know it. The label stays as given.
 
 **A limit of these labels:** what I find hard is the technical content, not the rule. Comparing with a reference avoids judging whether an answer is true, but I still have to recognise the same fact in other words. "Unsure" answers are left out of the comparison and counted apart. They are probably the harder ones, so the result will only speak for the answers I could judge.
+
+**Next: planted errors.** [`planted_errors.py`](planted_errors.py) takes the labeller out. For 17 questions it holds an intact answer, one with a fact removed and one with a fact changed, so the truth is known by construction, and counts the errors the judge misses and the good answers it fails. The answers are hand-written and tidier than real ones. Not run yet.
 
 Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 answers: a rough estimate.
 

@@ -1,11 +1,31 @@
 {
   "labelled_by": "Miquel, by hand, 2026-12-26, one fact at a time (settle_labels.py)",
-  "status": "partial: the 5 answers that changed between rounds; the other 15 follow with --all",
+  "status": "complete",
   "limit": "unsure means I could not tell because of the technical content, not because of the rule",
   "labels": {
+    "q006": {
+      "label": "ok",
+      "facts": "yy",
+      "contradicts": "n"
+    },
+    "q008": {
+      "label": "wrong",
+      "facts": "n",
+      "contradicts": "n"
+    },
+    "q013": {
+      "label": "unsure",
+      "facts": "?y",
+      "contradicts": "n"
+    },
     "q023": {
       "label": "unsure",
       "facts": "y?",
+      "contradicts": "n"
+    },
+    "q024": {
+      "label": "ok",
+      "facts": "yy",
       "contradicts": "n"
     },
     "q025": {
@@ -13,9 +33,19 @@
       "facts": "yy",
       "contradicts": "n"
     },
+    "q029": {
+      "label": "ok",
+      "facts": "y",
+      "contradicts": "n"
+    },
     "q036": {
       "label": "ok",
       "facts": "yyyy",
+      "contradicts": "n"
+    },
+    "q039": {
+      "label": "ok",
+      "facts": "yy",
       "contradicts": "n"
     },
     "q041": {
@@ -23,10 +53,73 @@
       "facts": "??",
       "contradicts": "?"
     },
+    "q047": {
+      "label": "ok",
+      "facts": "yy",
+      "contradicts": "n"
+    },
+    "q048": {
+      "label": "ok",
+      "facts": "yy",
+      "contradicts": "n"
+    },
+    "q059": {
+      "label": "ok",
+      "facts": "yy",
+      "contradicts": "n"
+    },
+    "q074": {
+      "label": "ok",
+      "facts": "yy",
+      "contradicts": "n"
+    },
     "q079": {
       "label": "ok",
       "facts": "yyy",
       "contradicts": "n"
+    },
+    "q088": {
+      "label": "ok",
+      "facts": "yyyy",
+      "contradicts": "n"
+    },
+    "q090": {
+      "label": "ok",
+      "facts": "y",
+      "contradicts": "n"
+    },
+    "q091": {
+      "label": "ok",
+      "facts": "yyy",
+      "contradicts": "n"
+    },
+    "q097": {
+      "label": "ok",
+      "facts": "yy",
+      "contradicts": "n"
+    },
+    "q100": {
+      "label": "ok",
+      "facts": "yy",
+      "contradicts": "n"
+    }
+  },
+  "result": "16 ok, 1 wrong, 3 unsure",
+  "judges": {
+    "gpt-6-luna": {
+      "agreement": "15/17",
+      "kappa": 0.45,
+      "too_soft": [],
+      "too_harsh": [
+        "q024",
+        "q036"
+      ],
+      "left_out_unsure": [
+        "q013",
+        "q023",
+        "q041"
+      ],
+      "pass_everything_would_give": "16/17"
     }
   }
 }
