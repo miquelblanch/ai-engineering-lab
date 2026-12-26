@@ -1,0 +1,129 @@
+{
+  "labelled_by": "Miquel, by hand, 2026-12-25, before any judge scored these answers",
+  "generator": "gpt-6-luna, effort low, RRF top 5, 3 chunks per document",
+  "criterion": "ok only if the answer says everything the reference says and does not contradict it; not a check of technical truth",
+  "result": "12/20 ok",
+  "labels": {
+    "q006": {
+      "label": "ok",
+      "why": ""
+    },
+    "q008": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q013": {
+      "label": "ok",
+      "why": ""
+    },
+    "q023": {
+      "label": "wrong",
+      "why": "contradicts"
+    },
+    "q024": {
+      "label": "ok",
+      "why": ""
+    },
+    "q025": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q029": {
+      "label": "ok",
+      "why": ""
+    },
+    "q036": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q039": {
+      "label": "ok",
+      "why": ""
+    },
+    "q041": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q047": {
+      "label": "ok",
+      "why": ""
+    },
+    "q048": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q059": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q074": {
+      "label": "ok",
+      "why": ""
+    },
+    "q079": {
+      "label": "wrong",
+      "why": "missing"
+    },
+    "q088": {
+      "label": "ok",
+      "why": ""
+    },
+    "q090": {
+      "label": "ok",
+      "why": ""
+    },
+    "q091": {
+      "label": "ok",
+      "why": ""
+    },
+    "q097": {
+      "label": "ok",
+      "why": ""
+    },
+    "q100": {
+      "label": "ok",
+      "why": ""
+    }
+  },
+  "judges": {
+    "gpt-6-luna": {
+      "date": "2026-12-25",
+      "metric": "G-Eval Correctness, exercise 5 steps, threshold 0.8",
+      "prediction": "20/20",
+      "agreement": "15/20",
+      "kappa": 0.44,
+      "too_soft": [
+        "q025",
+        "q048",
+        "q059",
+        "q079"
+      ],
+      "too_harsh": [
+        "q024"
+      ],
+      "cost_usd": 0.002,
+      "scores": {
+        "q006": 1.0,
+        "q008": 0.0,
+        "q013": 1.0,
+        "q023": 0.6,
+        "q024": 0.2,
+        "q025": 1.0,
+        "q029": 1.0,
+        "q036": 0.3,
+        "q039": 1.0,
+        "q041": 0.7,
+        "q047": 1.0,
+        "q048": 0.8,
+        "q059": 1.0,
+        "q074": 1.0,
+        "q079": 1.0,
+        "q088": 1.0,
+        "q090": 1.0,
+        "q091": 1.0,
+        "q097": 1.0,
+        "q100": 1.0
+      }
+    }
+  }
+}

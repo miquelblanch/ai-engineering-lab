@@ -197,8 +197,74 @@ Blind votes:
 
 What the votes do not say: I can't judge whether the answers about Traefik, Immich or Home Assistant are technically correct, so the 10 rag votes measure how close each answer is to the reference answer, a criterion I settled just before voting. Only the 4 chat votes are plain preference. One voter, one run per question.
 
+## Can I trust the judge?
+
+[`label_answers.py`](label_answers.py) collected 20 labels before any judge scored those answers for correctness, and [`calibrate_judge.py`](calibrate_judge.py) compares a judge with them. The question is only whether the answer says everything the reference says without contradicting it. I marked 12 ok and 8 wrong, so a judge that passed everything unread would agree on 12 of 20, with kappa 0.
+
+| judge | agreement | kappa | too soft | too harsh | cost |
+|---|---:|---:|---|---|---:|
+| gpt-6-luna (2026-12-25) | 15/20 | 0.44 | q025 q048 q059 q079 | q024 | $0.0020 |
+
+- **My prediction was wrong:** I expected 20 of 20.
+- **Agreement does not say who is right.** Reading the five disagreements against the rule, the judge looks right in q024, q025, q059 and q079, and my label in q048. So part of the gap is noise in my own labels.
+- **q048 is the exercise 5 problem again:** the judge's reason names the missing fact, but the score is 0.80 and 0.80 passes.
+- **The labels stay as they were.** Correcting them after reading the judge would inflate the agreement, and only the disagreements have been reviewed: an answer we both got wrong would not show up.
+
+**Do I agree with myself?** A day later I labelled the same 20 answers again, in another order and without seeing the first labels: 15 of 20 match, or 12 of 15 counting only the answers whose judge score I had not seen. All five changes go from wrong to ok. So my labels are not firm enough yet to rank judges, and [`settle_labels.py`](settle_labels.py) goes through the five again one fact at a time. Second round: [`judge_labels_round2.json`](judge_labels_round2.json).
+
+**All 20 settled fact by fact** ([`judge_labels_settled.json`](judge_labels_settled.json)): 16 ok, 1 wrong, 3 unsure. The same judge scores, against each set of labels:
+
+| my labels | ok / wrong / unsure | agreement | kappa | passing everything would give |
+|---|---|---:|---:|---:|
+| first round | 12 / 8 / 0 | 15/20 | 0.44 | 12/20 |
+| second round | 17 / 3 / 0 | 14/20 | 0.08 | 17/20 |
+| fact by fact | 16 / 1 / 3 | 15/17 | 0.45 | 16/17 |
+
+- **These labels can't tell whether the judge catches errors.** Only one answer is wrong, so passing everything unread would beat the judge.
+- **Going fact by fact did not remove every labelling mistake.** In q024 I marked the 5 s timeout as present, and the answer says it does not know it. The label stays as given.
+
+**A limit of these labels:** what I find hard is the technical content, not the rule. Comparing with a reference avoids judging whether an answer is true, but I still have to recognise the same fact in other words. "Unsure" answers are left out of the comparison and counted apart. They are probably the harder ones, so the result will only speak for the answers I could judge.
+
+### Planted errors
+
+[`planted_errors.py`](planted_errors.py) takes the labeller out. For 17 questions it holds an intact answer, one with a fact removed and one with a fact changed, so the truth is known by construction. My prediction: it catches 9 out of 10 damaged answers.
+
+| gpt-6-luna, 2026-12-26 | should | right | average score | lowest | highest |
+|---|---|---:|---:|---:|---:|
+| intact | pass | 17/17 | 1.00 | 1.00 | 1.00 |
+| missing a fact | fail | 14/17 | 0.67 | 0.50 | 0.80 |
+| changed fact | fail | 17/17 | 0.12 | 0.00 | 0.20 |
+
+- **It catches 31 of 34, as predicted, with no false alarms.** Cost: $0.0047.
+- **The three it misses are omissions scored exactly 0.80**, the pass mark. In all three the judge's reason names the missing fact: it sees the error and passes it anyway.
+- **Limits:** the answers are hand-written, tidier than real ones, with a single error each. One run.
+
+**A stricter pass mark, checked on new questions.** Those omissions suggested failing an answer at 0.80, so the pass mark had to be tested on other questions: 80 answers to 20 of them ([`planted_confirm.py`](planted_confirm.py)), now with a fourth kind, correct but padded with extra text. The rule was fixed first: 0.9 replaces 0.8 only if it catches at least 36 of 40 errors and passes at least 38 of 40 good answers. My prediction: 38 and 38.
+
+| gpt-6-luna, 2026-12-26 | errors caught | good answers passed |
+|---|---:|---:|
+| pass mark 0.8 | 32/40 | 40/40 |
+| pass mark 0.9 | 40/40 | 40/40 |
+
+- **The pass mark is now 0.9.** No omission scored above 0.80 and no good answer below 1.00. Cost: $0.0074.
+- **On the 17 real answers with a settled label, 0.9 agrees in 14 and 0.8 in 15.** The extra disagreement is q048, where the judge names a missing fact. Those labels are too noisy and one-sided to overrule the planted test.
+- **The exam is too easy to rank good judges.** With 80 of 80, no model can score higher, so it can only show that a cheaper or a local judge is good enough. It does not show that Luna is the best judge, nor that it is right 100% of the time on real answers.
+
+**Is a local judge good enough? Yes.** [`judges.py`](judges.py) holds the candidates and the rule to choose between them, both fixed before the first of them took the exam. After Luna's result a dearer model can't be chosen, so Terra, Sonnet, Gemini and DeepSeek (`deepseek-flash`, $0.15 / $0.60 off-peak) are not worth running. The local model costs nothing per answer, and the private vault needs a local judge anyway. It runs with `--think low`, set before its exam.
+
+| pass mark 0.9, 2026-12-26 | errors caught | good answers passed | caught at 0.8 | s per answer, median (worst) | cost |
+|---|---:|---:|---:|---:|---:|
+| gpt-6-luna | 40/40 | 40/40 | 32/40 | not recorded | $0.0074 |
+| muse-glimmer-1.5:30b, `--think low`, Mac Mini | 40/40 | 40/40 | 38/40 | 4.3 (29.8) | $0 |
+
+- **The rule picks the local model:** same result, lower price. My prediction was 37 and 38.
+- **Not tested yet:** the local judge has not scored the real labelled answers, nor anything from the vault. One run each.
+
+Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 answers: a rough estimate.
+
 ## Decisions
 
+- **Correctness judge: `muse-glimmer-1.5:30b` with `--think low`, pass mark 0.9** (decided 2026-12-26, by the rule in [`judges.py`](judges.py)). It ties with `gpt-6-luna` on the planted errors, costs nothing per answer and sends nothing outside the machine. Exercises already run keep the judge and the 0.8 pass mark they used.
 - **Faithfulness judge: G-Eval, not `FaithfulnessMetric`** (decided 2026-12-24). In [exercise 6](exercises/ex06_faithfulness.py) two lies were planted in correct answers. The built-in metric scored the invented option in q022 1.00: it only flags claims the context contradicts, and a claim the context does not mention counts as "idk" and passes (`penalize_ambiguous_claims=False` by default). The G-Eval with the steps in `ex06_faithfulness.STEPS` scored both lies low (0.10 and 0.40) with no false alarms on the honest answers. It is also the default of [exercise 7](exercises/ex07_dataset.py) (`--faithfulness builtin` keeps the other for comparison).
 - **3 chunks per document** passed to the generator (`answer.CHUNKS_PER_DOC`), after the check on the 80 holdout questions in exercise 7.
 - **Private-vault questions: mixed** (decided 2026-12-24, [exercise 8](exercises/ex08_synthetic.py)). Identifier questions come from DeepEval's `Synthesizer` on a local model and are filtered by hand; semantic questions are written by hand. In the test 4 of 10 synthetic questions were usable, and none read like a user describing a problem.
@@ -208,7 +274,8 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 - ~~A hand-labelled golden set~~ Done: [100 questions](golden/README.md), 48 built around exact identifiers and 52 in plain language, each with its source document and a verbatim quote.
 - An eval harness with pytest + DeepEval: recall@5, MRR, nDCG@10 and faithfulness.
   Practice first: [one exercise per section of the DeepEval course](exercises/deepeval-course.md).
-- Two LLM judges (a local model and Claude) calibrated against 30 of my own labels.
+- ~~Two LLM judges calibrated against 30 of my own labels~~ Done with `gpt-6-luna` and a local model instead of Claude, and with planted errors, because my labels were not firm enough.
+  10 labels done in exercise 5; the other 20 ([`judge_labels.json`](judge_labels.json)) come from [`label_answers.py`](label_answers.py), blind to any judge. [`calibrate_judge.py`](calibrate_judge.py) compares a judge with them. They measure agreement with the reference answer, not technical truth.
 - Comparisons: ~~dense vs BM25 vs RRF vs reranker~~, chunk sizes, ~~two embedding models~~ (done).
 - Traces in Langfuse.
 
