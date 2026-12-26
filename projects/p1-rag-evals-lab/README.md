@@ -262,8 +262,64 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 
 Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 answers: a rough estimate.
 
+## What happens inside one question
+
+[`trace_question.py`](trace_question.py) runs one question and records its steps in a Langfuse running on the Mac Mini: **search** (passages found), **answer** (prompt, text, tokens and cost) and **judge** (the correctness score). The score says that something failed; the trace helps to see at which step.
+
+- **My prediction (2026-12-26, before any trace):** answering takes longest.
+- Loading the local models and preparing the indexes stay out of the trace, and the answer cache is not used, so the times are real.
+
+```bash
+uv run --group p1 python projects/p1-rag-evals-lab/trace_question.py --dry-run
+uv run --group p1 python projects/p1-rag-evals-lab/trace_question.py --ids q083
+```
+
+### First traces (2026-12-26)
+
+q083, Mac Mini M4 Pro, one run each:
+
+| step | without judge | with judge |
+|---|---:|---:|
+| search | 0.07 s | 0.07 s |
+| answer (`gpt-6-luna`) | 2.72 s | 2.59 s |
+| judge (`muse-glimmer-1.5:30b`) | - | **7.91 s** |
+| cost | $0.00041 | $0.00041 |
+| score | - | 1.00 (pass) |
+
+- **My prediction holds only without the judge.** Answering is 97% of what a user waits for, but judging takes three times as long. The judge runs after the answer, so in real use it would not add to the wait.
+- **The citation is right.** I opened the trace and found the `state_class` instructions in passage [2]. This is the document that failed when only its introduction reached the model.
+- **Memory is tight.** Langfuse uses 1.6 GiB in total and the judge 18 GiB. Together they fit with normal memory pressure, but without room for another large model.
+- **Limits:** one question, one run. It shows how a trace is read, not how long a typical question takes.
+
+**Finding a failure: q008.** The answer was "I don't know" and the judge gave it 0.00. My prediction: search failed. The trace confirms it. Search found the right document, `inflightreq.md`, but handed over its introduction and two configuration examples. The passage with the fact (`HTTP 429`) never reached the model, so its "I don't know" was the right thing to say.
+
+**How many chunks would it take?** My fix would be to pass more chunks per document, and my prediction was 5 at most. [`chunks_needed.py`](chunks_needed.py) puts the `HTTP 429` passage in exactly fifth place, with 3 passed now. One question is not a reason to change the default, so the rule for 5 against 3 is written in that file before measuring the other questions.
+
+| chunks per document | evidence arrives, 80 holdout questions | words read per question |
+|---:|---:|---:|
+| 1 | 42 | 667 |
+| 3 (now) | 67 | 1,999 |
+| 5 | 73 | 3,114 |
+| 10 | 76 | 5,332 |
+
+My prediction was 90% with 5 chunks, and it is 73 of 80 (91%). That is 6 more than with 3, above the 4 the rule asks for, so the change earns a paid test with real answers: [`compare_chunks.py`](compare_chunks.py). Those 80 questions had been used once before, to confirm 3 chunks against 1, but none of them suggested trying 5.
+
+**With real answers, 3 chunks stay.** `gpt-6-luna` answered the 80 questions with each setting and the local judge scored them (2026-12-26):
+
+| chunks per document | answers that pass | cost per 1,000 answers |
+|---:|---:|---:|
+| 3 | 65/80 | $0.42 |
+| 5 | 67/80 | $0.64 |
+
+- **Net gain +2, and the rule asked for 4.** Three questions pass only with 5 (q033, q057, q082) and one only with 3 (q011). A gap this small can be chance, for 52% more cost.
+- **My prediction was 90% with 5 chunks, and it is 84%.** The evidence arrives in 73 questions, but only 67 answers pass: getting the fact to the model is not enough.
+- **q008 still fails.** The rule decides for the whole set, not for the question that started this.
+- **Next suspect: how documents are cut.** `retrieval.chunk` treats `#` comments inside code blocks as headings: 524 of the 4,247 cuts, in 105 of the 364 documents. That is where the near-empty configuration chunks of q008 come from. Not fixed here, because it changes every retrieval number above.
+- **Limits:** one run per question, and the judge can be wrong too.
+
 ## Decisions
 
+- **3 chunks per document confirmed against 5** (decided 2026-12-26, by the rule in [`chunks_needed.py`](chunks_needed.py)): 65 against 67 of 80, short of the 4 extra passes it asked for.
 - **Correctness judge: `muse-glimmer-1.5:30b` with `--think low`, pass mark 0.9** (decided 2026-12-26, by the rule in [`judges.py`](judges.py)). It ties with `gpt-6-luna` on the planted errors, costs nothing per answer and sends nothing outside the machine. Exercises already run keep the judge and the 0.8 pass mark they used.
 - **Faithfulness judge: G-Eval, not `FaithfulnessMetric`** (decided 2026-12-24). In [exercise 6](exercises/ex06_faithfulness.py) two lies were planted in correct answers. The built-in metric scored the invented option in q022 1.00: it only flags claims the context contradicts, and a claim the context does not mention counts as "idk" and passes (`penalize_ambiguous_claims=False` by default). The G-Eval with the steps in `ex06_faithfulness.STEPS` scored both lies low (0.10 and 0.40) with no false alarms on the honest answers. It is also the default of [exercise 7](exercises/ex07_dataset.py) (`--faithfulness builtin` keeps the other for comparison).
 - **3 chunks per document** passed to the generator (`answer.CHUNKS_PER_DOC`), after the check on the 80 holdout questions in exercise 7.
@@ -277,6 +333,6 @@ Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 ans
 - ~~Two LLM judges calibrated against 30 of my own labels~~ Done with `gpt-6-luna` and a local model instead of Claude, and with planted errors, because my labels were not firm enough.
   10 labels done in exercise 5; the other 20 ([`judge_labels.json`](judge_labels.json)) come from [`label_answers.py`](label_answers.py), blind to any judge. [`calibrate_judge.py`](calibrate_judge.py) compares a judge with them. They measure agreement with the reference answer, not technical truth.
 - Comparisons: ~~dense vs BM25 vs RRF vs reranker~~, chunk sizes, ~~two embedding models~~ (done).
-- Traces in Langfuse.
+- ~~Traces in Langfuse~~ First ones done, [one question at a time](#what-happens-inside-one-question).
 
 **Case study:** *Does hybrid retrieval actually help?*
