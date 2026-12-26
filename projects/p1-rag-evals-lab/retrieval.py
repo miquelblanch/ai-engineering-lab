@@ -67,18 +67,57 @@ def load_corpus(corpus: Path = DEFAULT_CORPUS) -> dict[str, str]:
 
 
 HEADING = re.compile(r"^#{1,6} ", re.MULTILINE)
+FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})(.*)$")
+
+
+def code_spans(text: str) -> list[tuple[int, int]]:
+    """Start and end offsets of the fenced code blocks (``` or ~~~).
+
+    A block closes with the same character, at least as many times, and nothing
+    after it. Fences count at any indentation: the docs nest them in lists and tabs.
+    """
+    spans: list[tuple[int, int]] = []
+    fence, start, pos = "", 0, 0
+    for line in text.splitlines(keepends=True):
+        m = FENCE.match(line.rstrip("\r\n"))
+        if m and not fence:
+            if m[1][0] == "~" or "`" not in m[2]:  # ```x``` on one line is inline code
+                fence, start = m[1], pos
+        elif m and m[1].startswith(fence) and not m[2].strip():
+            spans.append((start, pos + len(line)))
+            fence = ""
+        pos += len(line)
+    if fence:
+        spans.append((start, len(text)))
+    return spans
+
+
+def heading_starts(text: str, skip_code: bool) -> list[int]:
+    """Offsets of the lines that start with `#`, with or without those inside code."""
+    code = code_spans(text) if skip_code else []
+    return [
+        m.start() for m in HEADING.finditer(text) if not any(a <= m.start() < b for a, b in code)
+    ]
 
 
 def chunk(
-    doc: str, text: str, words: int = CHUNK_WORDS, overlap: int = CHUNK_OVERLAP
+    doc: str,
+    text: str,
+    words: int = CHUNK_WORDS,
+    overlap: int = CHUNK_OVERLAP,
+    skip_code: bool = False,
 ) -> list[Chunk]:
     """Split at Markdown headings, then cut long sections into overlapping windows.
 
     Headings keep a chunk about one topic. The window keeps chunks short enough
     for the embedding to stay specific; the overlap stops an answer that sits
     on a boundary from being cut in half.
+
+    `skip_code` ignores the `#` comments of code blocks, which are not headings.
+    It is off until compare_chunking.py says otherwise, so every published number
+    can still be reproduced.
     """
-    starts = [m.start() for m in HEADING.finditer(text)]
+    starts = heading_starts(text, skip_code)
     if not starts or starts[0] != 0:
         starts.insert(0, 0)
     sections = [text[a:b] for a, b in zip(starts, starts[1:] + [len(text)], strict=True)]

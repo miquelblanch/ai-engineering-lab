@@ -88,6 +88,36 @@ def test_chunk_splits_at_headings_and_windows_long_sections():
     assert first_section[0].text.split()[-50:] == first_section[1].text.split()[:50]
 
 
+CODE_DOC = """# Title
+intro
+    ```yaml
+# a comment
+key: 1
+    ```
+## Real
+~~~~bash
+# another
+~~~
+# still code
+~~~~
+## Last
+```inline``` text
+### After
+"""
+
+
+def test_skip_code_cuts_only_at_real_headings():
+    first_lines = [c.text.split(" ")[:2] for c in rt.chunk("d.md", CODE_DOC, skip_code=True)]
+    assert first_lines == [["#", "Title"], ["##", "Real"], ["##", "Last"], ["###", "After"]]
+    assert len(rt.chunk("d.md", CODE_DOC)) == 7  # the default still cuts at the 3 comments
+
+
+def test_both_cuts_keep_every_word():
+    for skip in (False, True):
+        chunks = rt.chunk("d.md", CODE_DOC, skip_code=skip)
+        assert " ".join(c.text for c in chunks).split() == CODE_DOC.split()
+
+
 def test_to_doc_ranking_dedupes_and_cuts_at_depth():
     hits = [(rt.Chunk(d, 0, d), 1.0) for d in ["a", "a", "b", "c", "b", "d"]]
     assert rt.to_doc_ranking(hits, depth=3) == ["a", "b", "c"]
