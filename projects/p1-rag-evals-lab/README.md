@@ -274,7 +274,22 @@ uv run --group p1 python projects/p1-rag-evals-lab/trace_question.py --dry-run
 uv run --group p1 python projects/p1-rag-evals-lab/trace_question.py --ids q083
 ```
 
-No results yet.
+### First traces (2026-12-26)
+
+q083, Mac Mini M4 Pro, one run each:
+
+| step | without judge | with judge |
+|---|---:|---:|
+| search | 0.07 s | 0.07 s |
+| answer (`gpt-6-luna`) | 2.72 s | 2.59 s |
+| judge (`muse-glimmer-1.5:30b`) | - | **7.91 s** |
+| cost | $0.00041 | $0.00041 |
+| score | - | 1.00 (pass) |
+
+- **My prediction holds only without the judge.** Answering is 97% of what a user waits for, but judging takes three times as long. The judge runs after the answer, so in real use it would not add to the wait.
+- **The citation is right.** I opened the trace and found the `state_class` instructions in passage [2]. This is the document that failed when only its introduction reached the model.
+- **Memory is tight.** Langfuse uses 1.6 GiB in total and the judge 18 GiB. Together they fit with normal memory pressure, but without room for another large model.
+- **Limits:** one question, one run. It shows how a trace is read, not how long a typical question takes.
 
 ## Decisions
 
@@ -291,6 +306,6 @@ No results yet.
 - ~~Two LLM judges calibrated against 30 of my own labels~~ Done with `gpt-6-luna` and a local model instead of Claude, and with planted errors, because my labels were not firm enough.
   10 labels done in exercise 5; the other 20 ([`judge_labels.json`](judge_labels.json)) come from [`label_answers.py`](label_answers.py), blind to any judge. [`calibrate_judge.py`](calibrate_judge.py) compares a judge with them. They measure agreement with the reference answer, not technical truth.
 - Comparisons: ~~dense vs BM25 vs RRF vs reranker~~, chunk sizes, ~~two embedding models~~ (done).
-- Traces in Langfuse.
+- ~~Traces in Langfuse~~ First ones done, [one question at a time](#what-happens-inside-one-question).
 
 **Case study:** *Does hybrid retrieval actually help?*
