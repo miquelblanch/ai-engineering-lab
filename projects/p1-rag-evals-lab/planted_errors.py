@@ -39,6 +39,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import statistics
 import sys
 from pathlib import Path
 
@@ -285,6 +286,11 @@ def main() -> None:
     else:
         print(f"\nJudge: {name}\n\n{report(scored)}")
     print(f"\nCost: {sum(r['cost_usd'] or 0 for r in scored):.4f} USD")
+    times = [r["seconds"] for r in scored if r.get("seconds") is not None]
+    if times:
+        print(
+            f"Time: {statistics.median(times):.1f} s per answer (median), {max(times):.1f} s worst"
+        )
 
 
 if __name__ == "__main__":

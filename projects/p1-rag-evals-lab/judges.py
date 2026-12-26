@@ -15,10 +15,18 @@ The rule, written before any candidate took the exam:
        the one writing the answers, so that nobody marks their own work.
 
 Each model runs with its provider's default reasoning, as the first judge did.
+One exception, set before the local model took the exam: it runs with --think low,
+because its own default is the highest level, far too slow for rule 1.
+
+DeepSeek was looked at and left out: deepseek-flash costs 0.15 / 0.60 off-peak
+(0.30 / 1.20 at peak hours), more than gpt-6-luna, which got 80 of 80 right. By
+rules 2 and 3 a dearer judge can't be chosen over that.
+
 Prices are USD per million tokens (input, output), read on 2026-12-26 from:
     https://developers.openai.com/api/docs/pricing
     https://platform.claude.com/docs/en/about-claude/pricing
     https://aistudio.google.com/docs/pricing
+    https://api-docs.deepseek.com/quick_start/pricing/
 
     uv run python projects/p1-rag-evals-lab/judges.py
 """
@@ -39,6 +47,7 @@ import answer as an  # noqa: E402
 import ex08_synthetic as ex8  # noqa: E402
 
 LOCAL = "muse-glimmer-1.5:30b"
+LOCAL_THINK = "low"
 # model id -> (provider, USD per million input tokens, output tokens)
 JUDGES = {
     "gpt-6-luna": ("openai", 0.10, 0.50),
@@ -120,11 +129,17 @@ def choose(results: list[dict], generator: str = an.DEFAULT_MODEL) -> dict | Non
     return min(tied, key=lambda r: (sum(JUDGES[r["name"]][1:]), r["name"] == generator))
 
 
+def exam_path(name: str, runs: Path = an.RUNS) -> Path:
+    """Where planted_errors.py saves this candidate's exam."""
+    saved = f"{name}-think-{LOCAL_THINK}" if name == LOCAL else name
+    return runs / f"planted-confirm-{ex8.slug(saved)}.jsonl"
+
+
 def load(runs: Path = an.RUNS) -> tuple[list[dict], list[str]]:
     """Results of the candidates with a complete exam, and the names still missing."""
     done, missing = [], []
     for name in JUDGES:
-        path = runs / f"planted-confirm-{ex8.slug(name)}.jsonl"
+        path = exam_path(name, runs)
         rows = (
             [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x]
             if path.is_file()

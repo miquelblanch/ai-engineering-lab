@@ -239,7 +239,18 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 - **The three it misses are omissions scored exactly 0.80**, the pass mark. In all three the judge's reason names the missing fact: it sees the error and passes it anyway.
 - **Limits:** the answers are hand-written, tidier than real ones, with a single error each. One run.
 
-**Next: compare judges.** [`judges.py`](judges.py) holds the candidates and the rule to choose between them, both fixed before any of them took the exam: 80 answers to 20 other questions ([`planted_confirm.py`](planted_confirm.py)).
+**A stricter pass mark, checked on new questions.** Those omissions suggested failing an answer at 0.80, so the pass mark had to be tested on other questions: 80 answers to 20 of them ([`planted_confirm.py`](planted_confirm.py)), now with a fourth kind, correct but padded with extra text. The rule was fixed first: 0.9 replaces 0.8 only if it catches at least 36 of 40 errors and passes at least 38 of 40 good answers. My prediction: 38 and 38.
+
+| gpt-6-luna, 2026-12-26 | errors caught | good answers passed |
+|---|---:|---:|
+| pass mark 0.8 | 32/40 | 40/40 |
+| pass mark 0.9 | 40/40 | 40/40 |
+
+- **The pass mark is now 0.9.** No omission scored above 0.80 and no good answer below 1.00. Cost: $0.0074.
+- **On the 17 real answers with a settled label, 0.9 agrees in 14 and 0.8 in 15.** The extra disagreement is q048, where the judge names a missing fact. Those labels are too noisy and one-sided to overrule the planted test.
+- **The exam is too easy to rank good judges.** With 80 of 80, no model can score higher, so it can only show that a cheaper or a local judge is good enough. It does not show that Luna is the best judge, nor that it is right 100% of the time on real answers.
+
+**Next: is a local judge good enough?** [`judges.py`](judges.py) holds the candidates and the rule to choose between them, both fixed before the first of them took the exam. After Luna's result a dearer model can't be chosen, so Terra, Sonnet, Gemini and DeepSeek (`deepseek-flash`, $0.15 / $0.60 off-peak) are not worth running. The local model costs nothing per answer, and the private vault needs a local judge anyway. It runs with `--think low`, set before its exam.
 
 Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 answers: a rough estimate.
 

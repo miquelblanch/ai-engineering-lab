@@ -1,5 +1,6 @@
 """Offline tests for judges.py: no API key, no model calls."""
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -67,6 +68,21 @@ def test_load_reads_only_complete_exams(tmp_path):
     done, missing = jd.load(tmp_path)
     assert [r["name"] for r in done] == ["gpt-6-luna"]
     assert "claude-haiku-5-5" in missing
+
+
+def test_the_local_exam_is_read_where_think_low_saves_it(tmp_path):
+    args = argparse.Namespace(
+        ollama=jd.LOCAL, ollama_url="http://localhost:11434", num_ctx=8192, think=jd.LOCAL_THINK
+    )
+    pytest.importorskip("deepeval")
+    name = jd.ex8.synth_model(args)[0]
+    path = tmp_path / f"planted-confirm-{jd.ex8.slug(name)}.jsonl"
+    assert jd.exam_path(jd.LOCAL, tmp_path) == path
+
+
+def test_a_free_local_judge_wins_a_tie():
+    assert jd.choose([result("gpt-6-luna"), result(jd.LOCAL, missed=3)])["name"] == jd.LOCAL
+    assert jd.choose([result("gpt-6-luna"), result(jd.LOCAL, missed=4)])["name"] == "gpt-6-luna"
 
 
 @pytest.mark.parametrize(
