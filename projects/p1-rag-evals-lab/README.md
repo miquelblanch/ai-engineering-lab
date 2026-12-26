@@ -293,6 +293,8 @@ q083, Mac Mini M4 Pro, one run each:
 
 **Finding a failure: q008.** The answer was "I don't know" and the judge gave it 0.00. My prediction: search failed. The trace confirms it. Search found the right document, `inflightreq.md`, but handed over its introduction and two configuration examples. The passage with the fact (`HTTP 429`) never reached the model, so its "I don't know" was the right thing to say.
 
+**How many chunks would it take?** My fix would be to pass more chunks per document, and my prediction was 5 at most. [`chunks_needed.py`](chunks_needed.py) puts the `HTTP 429` passage in exactly fifth place, with 3 passed now. One question is not a reason to change the default, so the rule for 5 against 3 is written in that file before measuring the other questions.
+
 ## Decisions
 
 - **Correctness judge: `muse-glimmer-1.5:30b` with `--think low`, pass mark 0.9** (decided 2026-12-26, by the rule in [`judges.py`](judges.py)). It ties with `gpt-6-luna` on the planted errors, costs nothing per answer and sends nothing outside the machine. Exercises already run keep the judge and the 0.8 pass mark they used.

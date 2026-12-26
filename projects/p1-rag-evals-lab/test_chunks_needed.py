@@ -36,7 +36,21 @@ def test_needed_counts_chunks_until_the_evidence():
     assert cn.needed(Q, HITS, ["b.md"]) is None
 
 
-def test_reports():
-    assert "3. responds" in cn.show(Q, HITS, ["a.md"]) and "<-- here" in cn.show(Q, HITS, ["a.md"])
-    text = cn.summary([1, 3, None])
-    assert "1/3" in text and "2/3  <-- now" in text
+def test_show_marks_the_evidence():
+    text = cn.show(Q, HITS, ["a.md"])
+    assert "3. responds" in text and "<-- here" in text
+
+
+def row(needed, holdout=True):
+    return {"id": "q", "holdout": holdout, "needed": needed, "words": [100] * cn.MAX_CHUNKS}
+
+
+def test_rule_only_counts_the_holdout():
+    enough = [row(5)] * cn.MIN_GAIN + [row(3), row(None)]
+    assert "+4 of 6" in cn.summary(enough) and "worth the paid test" in cn.summary(enough)
+    others = [row(5)] * (cn.MIN_GAIN - 1) + [row(5, holdout=False)] * 9
+    assert "3 chunks stay" in cn.summary(others)
+
+
+def test_q008_is_not_in_the_holdout():
+    assert "q008" not in {q.id for q in cn.ex7.select(gs.load(), "holdout")}
