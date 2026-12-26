@@ -26,7 +26,8 @@ were written by Claude, so a Claude judge would be reading its own prose.
                      of the 40 damaged answers and passes at least 38 of the 40
                      good ones. Otherwise the pass mark is not the way out.
     --dry-run        free: shows all the answers, grouped by question.
-    --ollama MODEL   a local judge instead of gpt-6-luna.
+    --model NAME     another judge from judges.py instead of gpt-6-luna.
+    --ollama MODEL   a local judge.
 
 Every score is saved as it arrives: run the same command again to resume.
 Run from the repo root (load the key first with lab-openai):
@@ -50,12 +51,13 @@ import calibrate_judge as cj  # noqa: E402
 import ex05_geval_labels as ex5  # noqa: E402
 import ex08_synthetic as ex8  # noqa: E402
 import golden_set as gs  # noqa: E402
+import judges as jd  # noqa: E402
 import planted_confirm as pc  # noqa: E402
 
 KINDS = ("intact", "missing", "changed")
 GOOD = ("intact", "padded")
-CONFIRM_THRESHOLD = 0.9
-MIN_CAUGHT, MIN_PASSED = 36, 38  # of 40 and 40
+CONFIRM_THRESHOLD = jd.PASS_MARK
+MIN_CAUGHT, MIN_PASSED = jd.MIN_CAUGHT, jd.MIN_PASSED  # of 40 and 40
 
 # question id -> (intact, missing one fact, one fact changed)
 PLANTED = {
@@ -254,7 +256,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--dry-run", action="store_true")
     p.add_argument("--set", choices=["first", "confirm"], default="first")
-    p.add_argument("--model", default="gpt-6-luna")
+    p.add_argument("--model", default="gpt-6-luna", choices=[m for m in jd.JUDGES if m != jd.LOCAL])
     p.add_argument("--ollama", help="local judge, e.g. muse-glimmer-1.5:30b")
     p.add_argument("--ollama-url", default="http://localhost:11434")
     p.add_argument("--num-ctx", type=int, default=8192)
@@ -271,7 +273,10 @@ def main() -> None:
         print(f"\n{len(rows)} answers. Dry run: no judge calls.")
         return
     os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "YES")
-    name, model, _ = ex8.synth_model(args)
+    if args.ollama:
+        name, model, _ = ex8.synth_model(args)
+    else:
+        name, model = args.model, jd.build(args.model)
     path = an.RUNS / f"planted-{args.set}-{ex8.slug(name)}.jsonl"
     scored = cj.judge_rows(rows, cj.geval_measure(model), path)
     if confirm:

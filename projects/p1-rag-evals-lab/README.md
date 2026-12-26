@@ -239,6 +239,8 @@ What the votes do not say: I can't judge whether the answers about Traefik, Immi
 - **The three it misses are omissions scored exactly 0.80**, the pass mark. In all three the judge's reason names the missing fact: it sees the error and passes it anyway.
 - **Limits:** the answers are hand-written, tidier than real ones, with a single error each. One run.
 
+**Next: compare judges.** [`judges.py`](judges.py) holds the candidates and the rule to choose between them, both fixed before any of them took the exam: 80 answers to 20 other questions ([`planted_confirm.py`](planted_confirm.py)).
+
 Raw labels and scores: [`judge_labels.json`](judge_labels.json). One run, 20 answers: a rough estimate.
 
 ## Decisions

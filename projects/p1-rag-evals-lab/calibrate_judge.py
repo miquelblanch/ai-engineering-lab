@@ -34,6 +34,7 @@ import argparse
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -115,6 +116,7 @@ def judge_rows(rows: list[dict], measure, path: Path) -> list[dict]:
     for i, r in enumerate(rows, 1):
         s = saved.get((r["id"], r["answer"]))
         if s is None:
+            start = time.perf_counter()
             score, reason, cost = measure(r)
             s = {
                 "id": r["id"],
@@ -122,6 +124,7 @@ def judge_rows(rows: list[dict], measure, path: Path) -> list[dict]:
                 "score": score,
                 "reason": reason,
                 "cost_usd": cost,
+                "seconds": round(time.perf_counter() - start, 2),
             }
             path.parent.mkdir(exist_ok=True)
             with path.open("a", encoding="utf-8") as f:
