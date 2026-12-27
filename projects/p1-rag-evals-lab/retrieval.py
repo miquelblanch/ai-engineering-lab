@@ -20,6 +20,7 @@ import hashlib
 import json
 import math
 import re
+import unicodedata
 import urllib.request
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -147,8 +148,12 @@ def tokenize(text: str) -> list[str]:
     `immich_postgres` and `purge_keep_days` stay one token, which is the whole
     point of BM25 here; `forwardAuth` becomes `forwardauth` in both the query
     and the docs, so it still matches.
+
+    Accents are dropped first: `configuración` and `configuracion` are the same
+    token. Without this the pattern would cut `contraseña` into `contrase` and `a`.
     """
-    return WORD.findall(text.lower())
+    plain = unicodedata.normalize("NFKD", text.lower())
+    return WORD.findall("".join(c for c in plain if not unicodedata.combining(c)))
 
 
 class BM25:
