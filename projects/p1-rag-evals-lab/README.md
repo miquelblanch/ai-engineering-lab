@@ -34,7 +34,16 @@ Each source is pinned to a commit in [`corpus/sources.toml`](corpus/sources.toml
 
 ## Private corpus
 
-The harness will read it from a local path given by the `PRIVATE_CORPUS_DIR` environment variable. Nothing from it (documents, questions or per-question results) is committed. `data/private/` is gitignored as a second safety net.
+[`eval_vault.py`](eval_vault.py) runs the same three retrievers on my notes. Everything runs on my machine, and only averages and counts get published: notes, questions and per-question results stay in `data/private/`, which is gitignored.
+
+```bash
+uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault "$PRIVATE_CORPUS_DIR" --write
+uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault "$PRIVATE_CORPUS_DIR"
+```
+
+**Rule, fixed 2026-12-27 before any question was written:** hybrid search helps on my notes if its MRR is at least 0.05 above the best single retriever, and hurts if it is 0.05 or more below. In between there is no clear winner. I write the 30 questions and mark the right notes without knowing which method found each one.
+
+Since the same day, keyword search drops accents before splitting words. Until then it cut `contraseña` into `contrase` and `a`. The public results have not been measured again with this change.
 
 ## Hypothesis (written 2026-11-23, before any run)
 

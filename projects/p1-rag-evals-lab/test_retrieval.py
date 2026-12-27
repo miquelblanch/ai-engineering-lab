@@ -58,6 +58,11 @@ def test_rrf_can_bury_a_bm25_top_hit_missing_from_dense():
 # ---------------------------------------------------------------- BM25 and text
 
 
+def test_tokenize_keeps_spanish_words_whole_with_or_without_accents():
+    assert rt.tokenize("Contraseña y CONFIGURACIÓN") == ["contrasena", "y", "configuracion"]
+    assert rt.tokenize("configuracio\u0301n") == rt.tokenize("configuracion")
+
+
 def test_tokenize_keeps_identifiers_whole():
     assert rt.tokenize("Set immich_postgres and forwardAuth!") == [
         "set",
