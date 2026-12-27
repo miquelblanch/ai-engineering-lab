@@ -37,11 +37,13 @@ Each source is pinned to a commit in [`corpus/sources.toml`](corpus/sources.toml
 [`eval_vault.py`](eval_vault.py) runs the same three retrievers on my notes. Everything runs on my machine, and only averages and counts get published: notes, questions and per-question results stay in `data/private/`, which is gitignored.
 
 ```bash
-uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault "$PRIVATE_CORPUS_DIR" --write
+uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault "$PRIVATE_CORPUS_DIR" --propose
 uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault "$PRIVATE_CORPUS_DIR"
 ```
 
-**Rule, fixed 2026-12-27 before any question was written:** hybrid search helps on my notes if its MRR is at least 0.05 above the best single retriever, and hurts if it is 0.05 or more below. In between there is no clear winner. I write the 30 questions and mark the right notes without knowing which method found each one.
+**Rule, fixed 2026-12-27 before any question was written:** hybrid search helps on my notes if its MRR is at least 0.05 above the best single retriever, and hurts if it is 0.05 or more below. In between there is no clear winner. I confirm the right notes for the 30 questions without knowing which method found each one.
+
+**Questions proposed by a local model, reviewed by me** ([`vault_propose.py`](vault_propose.py)). `muse-glimmer-1.5:30b` writes each one from a random note and suggests which notes answer it; I accept, edit or discard. This replaces writing them all by hand, decided 2026-12-24 for the plain-words half. The bias: a question written from a note tends to copy its words, which favours keyword search. The model must avoid them in the plain-words half and rewrites when it does not, and the overlap that remains is reported with the results. Rewording can also tilt the test the other way, towards dense search.
 
 Since the same day, keyword search drops accents before splitting words. Until then it cut `contraseña` into `contrase` and `a`. The public results have not been measured again with this change.
 

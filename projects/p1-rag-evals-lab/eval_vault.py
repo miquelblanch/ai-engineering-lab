@@ -5,8 +5,13 @@ Obsidian vault. Everything runs on this machine: the only model is the embedding
 model in Ollama. Notes, questions and per-question results stay in data/private/
 (gitignored), and the summary on screen holds only averages and counts.
 
-    --write     write the questions and mark which notes answer them
+    --propose   a local model proposes the questions, you review them
+    --write     write every question yourself
     (no flag)   measure BM25, dense and RRF with those questions
+
+Proposing: see vault_propose.py, also for the bias it brings and how it is reduced.
+It keeps the questions already saved and only fills what is missing. The slow part
+comes first and needs nobody; run it again to resume.
 
 Writing: 15 questions around an exact name and 15 in plain words, alternating.
 You write the question first. Then you see the top 5 of BM25 and of dense mixed
@@ -24,7 +29,7 @@ text, because most notes have no heading; notes with the same text count once;
 and hidden folders are skipped.
 
 Run from the repo root:
-    uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault PATH --write
+    uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault PATH --propose
     uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault PATH
 """
 
@@ -33,6 +38,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import math
 import os
 import random
 import sys
@@ -44,9 +50,12 @@ sys.path.insert(0, str(HERE))
 
 import eval_retrieval as ev  # noqa: E402
 import retrieval as rt  # noqa: E402
+import vault_propose as vp  # noqa: E402
 
 PRIVATE = rt.REPO_ROOT / "data" / "private"
 QUESTIONS = PRIVATE / "vault-questions.jsonl"
+PROPOSALS = PRIVATE / "vault-proposals.jsonl"
+DISCARDED = PRIVATE / "vault-discarded.jsonl"
 PER_TYPE = 15
 POOL = 5
 DEPTH = 20
@@ -83,9 +92,7 @@ def build_indexes(docs: dict[str, str], embed: rt.Embedder, cache: Path | None) 
 
 
 def load_questions(path: Path = QUESTIONS) -> list[dict]:
-    if not path.is_file():
-        return []
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+    return vp.read_jsonl(path)
 
 
 def pool(question: str, indexes: dict, rng: random.Random) -> list[tuple[str, str]]:
@@ -162,6 +169,75 @@ def write(docs: dict[str, str], indexes: dict, path: Path = QUESTIONS, ask: Call
     print(f"\nGuardadas {len(done)} de {2 * PER_TYPE} preguntas.")
 
 
+def propose(
+    docs: dict[str, str],
+    indexes: dict,
+    generate: vp.Generate,
+    folder: Path = PRIVATE,
+    ask: Callable = input,
+):
+    """Fill the missing questions of each type with reviewed proposals."""
+    path = folder / QUESTIONS.name
+    proposals, discarded = folder / PROPOSALS.name, folder / DISCARDED.name
+
+    def search(question: str, rng: random.Random) -> list[tuple[str, str]]:
+        return pool(question, indexes, rng)
+
+    while True:
+        done = load_questions(path)
+        missing = {t: PER_TYPE - sum(q["type"] == t for q in done) for t in ASK}
+        if max(missing.values()) <= 0:
+            break
+        used = {q.get("proposal") for q in done} | {d["id"] for d in vp.read_jsonl(discarded)}
+        waiting = [p for p in vp.read_jsonl(proposals) if p["id"] not in used]
+        ready = [p for p in waiting if missing[p["type"]] > 0]
+        # Prepare the whole batch before the first review, so nobody waits in the middle.
+        if not ready or not all(
+            any(p["type"] == t for p in ready) for t, n in missing.items() if n > 0
+        ):
+            need = {
+                t: max(0, math.ceil(vp.SPARE * n) - sum(p["type"] == t for p in ready))
+                for t, n in missing.items()
+            }
+            print(f"Preparando {sum(need.values())} propuestas. Puedes dejarlo solo.", flush=True)
+            if not vp.prepare(need, docs, search, generate, proposals):
+                print("No quedan notas de las que sacar preguntas.")
+                break
+            continue
+        p = max(ready, key=lambda p: missing[p["type"]])  # the first of the type most needed
+        names = {"identifier": "con un nombre exacto", "semantic": "con palabras corrientes"}
+        print(f"\n{'=' * 60}\nPregunta {len(done) + 1} de {2 * PER_TYPE}, {names[p['type']]}")
+        try:
+            row = vp.review(p, docs, search, choose, ask)
+        except EOFError:
+            break
+        if row is None:
+            vp.append(discarded, {"id": p["id"], "type": p["type"]})
+            continue
+        head = {"id": f"v{len(done) + 1:03}", "type": p["type"], "proposal": p["id"]}
+        vp.append(path, head | row)
+    print(f"\nGuardadas {len(load_questions(path))} de {2 * PER_TYPE} preguntas.")
+
+
+def question_report(questions: list[dict], docs: dict[str, str]) -> str:
+    """Where the questions come from and how many of their words the notes contain."""
+    origins = [q.get("origin", "own") for q in questions]
+    names = {"proposed": "propuestas tal cual", "edited": "retocadas", "own": "propias"}
+    lines = [", ".join(f"{origins.count(o)} {name}" for o, name in names.items())]
+    changed = sum(q.get("notes_changed", False) for q in questions)
+    lines.append(f"notas sugeridas que corregiste: en {changed} preguntas")
+    for kind in ASK:
+        shares = [
+            max(vp.overlap(q["question"], docs[d]) for d in q["relevant_docs"])
+            for q in questions
+            if q["type"] == kind
+        ]
+        if shares:
+            mean = sum(shares) / len(shares)
+            lines.append(f"palabras de la pregunta que salen en la nota ({kind}): {mean:.0%}")
+    return "\n".join(lines)
+
+
 def measure(questions: list[dict], indexes: dict) -> dict:
     rows = []
     for q in questions:
@@ -202,7 +278,10 @@ def head_to_head(rows: list[dict], other: str) -> str:
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--vault", type=Path, default=os.environ.get("PRIVATE_CORPUS_DIR"))
-    p.add_argument("--write", action="store_true")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--propose", action="store_true")
+    mode.add_argument("--write", action="store_true")
+    p.add_argument("--generator", default=vp.MODEL)
     p.add_argument("--model", default="bge-m3")
     p.add_argument("--ollama-url", default="http://localhost:11434")
     args = p.parse_args()
@@ -210,16 +289,23 @@ def main() -> None:
         raise SystemExit("Indica la carpeta de las notas con --vault")
 
     questions = load_questions()
-    if not args.write and not questions:
-        raise SystemExit("Todavía no hay preguntas: ejecuta primero con --write")
+    if not (args.write or args.propose) and not questions:
+        raise SystemExit("Todavía no hay preguntas: ejecuta primero con --propose")
     docs = load_vault(Path(args.vault))
     missing = [q["id"] for q in questions if not set(q["relevant_docs"]) <= set(docs)]
-    if missing and not args.write:
+    if missing and not (args.write or args.propose):
         raise SystemExit(f"Notas movidas o borradas desde que las marcaste: {' '.join(missing)}")
     cache = PRIVATE / f"embeddings-{args.model.replace('/', '_')}.npz"
     indexes = build_indexes(docs, rt.ollama_embedder(args.model, args.ollama_url), cache)
     if args.write:
         write(docs, indexes)
+        return
+
+    if args.propose:
+        import ollama
+
+        client = ollama.Client(host=args.ollama_url, timeout=900)
+        propose(docs, indexes, vp.ollama_generate(client, args.generator))
         return
 
     data = measure(questions, indexes)
@@ -229,6 +315,7 @@ def main() -> None:
     print(f"\n{len(questions)} preguntas\n\n{ev.table(summary)}\n")
     for other in ("bm25", "dense"):
         print(head_to_head(data["questions"], other))
+    print(f"\n{question_report(questions, docs)}")
     print(f"\n{verdict(summary)}")
 
 

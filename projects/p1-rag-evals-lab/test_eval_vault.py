@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import eval_vault as vt  # noqa: E402
 import retrieval as rt  # noqa: E402
+import vault_propose as vp  # noqa: E402
 
 
 def fake_embed(texts):
@@ -77,3 +78,70 @@ def test_private_folder_is_gitignored():
         ["git", "check-ignore", "-q", "data/private/vault-questions.jsonl"], cwd=rt.REPO_ROOT
     )
     assert r.returncode == 0
+
+
+# ---------------------------------------------------------------- proposals
+
+
+@pytest.fixture
+def long_vault(tmp_path):
+    root = tmp_path / "long"
+    root.mkdir()
+    for i in range(8):
+        (root / f"Nota {i}.md").write_text(f"servicio{i} guarda el disco y la red " * 12)
+    return vt.load_vault(root)
+
+
+def fake_generate(prompt, schema):
+    if "notes" in schema["properties"]:
+        return {"notes": [1, 99]}
+    return {"question": "donde guardo fotografias", "answer": "en el disco"}
+
+
+def test_plain_questions_are_rewritten_without_the_words_of_the_note():
+    prompts = []
+
+    def generate(prompt, schema):
+        prompts.append(prompt)
+        copied = len(prompts) == 1
+        return {"question": "restaurar copias" if copied else "recuperar ficheros", "answer": ""}
+
+    q = vp.ask_question("semantic", "restaurar las copias del disco", generate)
+    assert q["question"] == "recuperar ficheros" and q["overlap"] == 0
+    assert "copias, restaurar" in prompts[1]
+
+
+def test_nothing_to_ask_gives_no_question():
+    assert vp.ask_question("identifier", "texto", lambda *_: {"question": ""}) is None
+    assert vp.ask_question("identifier", "texto", lambda *_: {}) is None
+
+
+def test_propose_fills_resumes_and_keeps_saved_questions(long_vault, tmp_path, monkeypatch):
+    monkeypatch.setattr(vt, "PER_TYPE", 2)
+    indexes = vt.build_indexes(long_vault, fake_embed, None)
+    folder = tmp_path / "private"
+    mine = {"id": "v001", "type": "identifier", "question": "mia", "relevant_docs": ["Nota 0.md"]}
+    vp.append(folder / "vault-questions.jsonl", mine)
+
+    answers = iter(["x", "", "", "s"])  # discard one, accept one, stop
+    vt.propose(long_vault, indexes, fake_generate, folder, lambda _: next(answers))
+    rows = vt.load_questions(folder / "vault-questions.jsonl")
+    assert rows[0] == mine and len(rows) == 2
+    proposals = {p["id"]: p for p in vp.read_jsonl(folder / "vault-proposals.jsonl")}
+    source = proposals[rows[1]["proposal"]]["source"]
+    assert source in rows[1]["relevant_docs"]
+
+    answers = iter(["e", "otra pregunta", "1", "", "2"])
+    vt.propose(long_vault, indexes, fake_generate, folder, lambda _: next(answers))
+    rows = vt.load_questions(folder / "vault-questions.jsonl")
+    assert len(rows) == 4 and len({r.get("proposal") for r in rows}) == 4
+    assert "edited" in {r.get("origin") for r in rows}
+    vt.measure(rows, indexes)
+    assert "1 retocadas, 1 propias" in vt.question_report(rows, long_vault)
+
+
+def test_the_source_is_a_candidate_even_if_no_method_finds_it(long_vault, tmp_path):
+    path = tmp_path / "p.jsonl"
+    vp.prepare({"semantic": 1}, long_vault, lambda *_: [("otra", "t")], fake_generate, path)
+    p = vp.read_jsonl(path)[0]
+    assert p["source"] in {d for d, _ in p["items"]} and p["source"] in p["suggested"]
