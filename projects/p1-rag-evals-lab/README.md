@@ -2,7 +2,9 @@
 
 **Question:** does hybrid retrieval (dense + BM25, fused with reciprocal rank fusion) actually beat dense search alone on a real operational corpus, and by how much?
 
-**Status:** first retrieval run done (2026-11-23); LLM reranker built, hypotheses written (2026-11-26), run pending.
+**Status:** measurements finished (2026-12-27), case study pending.
+
+**Short answer:** it depends on the documents. On the public documentation hybrid search wins, [by 0.053 MRR](#final-comparison-2026-12-27), just above the margin set beforehand. On my own notes [it loses by 0.154](#results-2026-12-27-hybrid-search-hurts-on-my-notes) to dense search alone.
 
 ## Two corpora, two roles
 
@@ -65,7 +67,7 @@ uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault "$PRIVA
 - **I reviewed the questions, not the labels in depth.** I read each proposal, judged whether it made sense and discarded 22. The notes marked as correct are the ones the local model suggested, accepted without changes or a thorough check, so its mistakes, if any, are in the labels.
 - **30 questions, one vault.** The result says that hybrid does not always help, not that it always hurts on personal notes.
 
-Since the same day, keyword search drops accents before splitting words. Until then it cut `contraseña` into `contrase` and `a`. The public results have not been measured again with this change.
+Since the same day, keyword search drops accents before splitting words. Until then it cut `contraseña` into `contrase` and `a`. The [final comparison](#final-comparison-2026-12-27) on the public corpus includes this change.
 
 ## Hypothesis (written 2026-11-23, before any run)
 
@@ -93,7 +95,7 @@ uv run python projects/p1-rag-evals-lab/eval_retrieval.py
 
 Every metric is at document level: a document scores as its best chunk, and each retriever hands its top 20 documents to RRF. The first run embeds ~4,900 chunks once and caches them in `data/cache/` (gitignored). The summary prints as a Markdown table; per-question results go to `runs/`.
 
-> **Every number before the section "Cutting documents only at real headings" was measured with the cut used until 2026-12-27**, which took `#` comments in code blocks for headings. The [new cut](#cutting-documents-only-at-real-headings) moves them little: RRF goes from 0.818 to 0.808 MRR and from 0.938 to 0.943 recall@5. To reproduce the old ones, check out commit `8642985`.
+> **Every number before the section "Cutting documents only at real headings" was measured with the cut used until 2026-12-27**, which took `#` comments in code blocks for headings. The [new cut](#cutting-documents-only-at-real-headings) moves them little: RRF goes from 0.818 to 0.808 MRR and from 0.938 to 0.943 recall@5. The numbers to quote are those of the [final comparison](#final-comparison-2026-12-27). To reproduce the old ones, check out commit `8642985`.
 
 ## Results: first run (2026-11-23)
 
@@ -368,7 +370,24 @@ My prediction was 90% with 5 chunks, and it is 73 of 80 (91%). That is 6 more th
 - **The three answers that change show how noisy one run is.** q036 and q082 pass now because the answer adds a detail it left out before. In q074 the wording changes and the score drops from 1.00 to 0.80.
 - **q008 still fails:** the `HTTP 429` passage does not arrive with either cut.
 - **Where the other failures are:** 12 questions miss the evidence with both cuts. In 4 the right document is not in the top 5. In 7 it is, but other chunks of it are chosen. In q016 the saved data does not say which.
-- **Limits:** one run per question, and 20 of the 80 got exactly the same passages, so only 60 answers were really compared. BM25 alone goes from 0.679 to 0.673 MRR; dense alone and the reranker have not been measured again with the new cut.
+- **Limits:** one run per question, and 20 of the 80 got exactly the same passages, so only 60 answers were really compared. BM25 alone goes from 0.679 to 0.673 MRR; dense alone is measured in the next section. The reranker has not been measured again.
+
+## Final comparison (2026-12-27)
+
+The same 100 public questions with the search engine as it stays: documents cut only at real headings (4,422 chunks) and accents dropped in keyword search. Same rule as for the vault, fixed before this run: hybrid wins if its MRR is at least 0.05 above the best single retriever.
+
+| System | MRR (identifier) | MRR (semantic) | MRR (all) | recall@5 (all) | nDCG@10 (all) |
+|---|---:|---:|---:|---:|---:|
+| BM25 | 0.797 | 0.560 | 0.673 | 0.797 | 0.715 |
+| Dense | 0.791 | 0.721 | 0.755 | 0.918 | 0.805 |
+| **RRF** | **0.885** | **0.736** | **0.808** | **0.943** | **0.846** |
+
+- **Hybrid wins by the rule, narrowly:** 0.053 above dense search, with the bar at 0.05. In the first run the gap was 0.073.
+- **My prediction was wrong:** I expected keyword search to win on manuals. It comes last overall, and practically ties with dense search on identifier questions.
+- **The gain is in the identifier questions:** 0.094 above dense there, against 0.016 in plain-words questions.
+- **Question by question against dense:** better in 24, worse in 14, the same in 62.
+- **Limit:** with 100 questions a gap this size is not certain. Resampling them gives a 95% interval from -0.008 to 0.114, which includes zero.
+- **The reranker is not comparable with this table.** Its 0.818 to 0.925 MRR was measured with the old cut, on both sides, and has not been repeated.
 
 ## Decisions
 
