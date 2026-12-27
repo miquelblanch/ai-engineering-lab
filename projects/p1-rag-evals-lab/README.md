@@ -45,6 +45,26 @@ uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault "$PRIVA
 
 **Questions proposed by a local model, reviewed by me** ([`vault_propose.py`](vault_propose.py)). `muse-glimmer-1.5:30b` writes each one from a random note and suggests which notes answer it; I accept, edit or discard. This replaces writing them all by hand, decided 2026-12-24 for the plain-words half. The bias: a question written from a note tends to copy its words, which favours keyword search. The model must avoid them in the plain-words half and rewrites when it does not, and the overlap that remains is reported with the results. Rewording can also tilt the test the other way, towards dense search.
 
+### Results (2026-12-27): hybrid search hurts on my notes
+
+566 notes, 2,590 chunks, 30 questions, `bge-m3` on the Mac Mini. My prediction, made before measuring: hybrid wins. It was wrong.
+
+| System | MRR (identifier) | MRR (semantic) | MRR (all) | recall@5 (all) |
+|---|---:|---:|---:|---:|
+| BM25 | 0.900 | 0.197 | 0.548 | 0.594 |
+| **Dense** | **1.000** | **0.700** | **0.850** | **0.928** |
+| RRF | 0.947 | 0.445 | 0.696 | 0.763 |
+
+- **By the rule, hybrid hurts:** 0.154 MRR below dense search alone. Against dense it does better in 3 questions, worse in 10 and the same in 17.
+- **Why it drops:** in 8 of those 10 questions BM25 does not have the right note in its top 20. RRF rewards notes that appear in both lists, so a note dense search ranks first can end up below others that both methods found. This is hypothesis 4 at work. Nine of the 10 are plain-words questions.
+
+**Limits, two of them made by the test itself:**
+
+- **The plain-words questions were written to avoid the words of the note.** That penalises BM25 and drags RRF down with it. Only 24% of their words appear in the right notes, against 71% for identifier questions. How much of the drop comes from this is not measured.
+- **All questions are in Spanish, and 7 of the 30 come from notes in English.** BM25 misses the right note in 4 of those 7. Leaving them out, hybrid is still 0.113 below dense search, so this does not explain the result.
+- **The labels were accepted without a single change.** I discarded 22 proposals, but kept the 30 questions and the notes the local model suggested exactly as proposed. Its mistakes, if any, are in the labels.
+- **30 questions, one vault.** The result says that hybrid does not always help, not that it always hurts on personal notes.
+
 Since the same day, keyword search drops accents before splitting words. Until then it cut `contraseña` into `contrase` and `a`. The public results have not been measured again with this change.
 
 ## Hypothesis (written 2026-11-23, before any run)
