@@ -41,7 +41,7 @@ uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault "$PRIVA
 uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault "$PRIVATE_CORPUS_DIR"
 ```
 
-**Rule, fixed 2026-12-27 before any question was written:** hybrid search helps on my notes if its MRR is at least 0.05 above the best single retriever, and hurts if it is 0.05 or more below. In between there is no clear winner. I confirm the right notes for the 30 questions without knowing which method found each one.
+**Rule, fixed 2026-12-27 before any question was written:** hybrid search helps on my notes if its MRR is at least 0.05 above the best single retriever, and hurts if it is 0.05 or more below. In between there is no clear winner. The right notes are marked without showing which method found each one.
 
 **Questions proposed by a local model, reviewed by me** ([`vault_propose.py`](vault_propose.py)). `muse-glimmer-1.5:30b` writes each one from a random note and suggests which notes answer it; I accept, edit or discard. This replaces writing them all by hand, decided 2026-12-24 for the plain-words half. The bias: a question written from a note tends to copy its words, which favours keyword search. The model must avoid them in the plain-words half and rewrites when it does not, and the overlap that remains is reported with the results. Rewording can also tilt the test the other way, towards dense search.
 
@@ -62,7 +62,7 @@ uv run --group p1 python projects/p1-rag-evals-lab/eval_vault.py --vault "$PRIVA
 
 - **The plain-words questions were written to avoid the words of the note.** That penalises BM25 and drags RRF down with it. Only 24% of their words appear in the right notes, against 71% for identifier questions. How much of the drop comes from this is not measured.
 - **All questions are in Spanish, and 7 of the 30 come from notes in English.** BM25 misses the right note in 4 of those 7. Leaving them out, hybrid is still 0.113 below dense search, so this does not explain the result.
-- **The labels were accepted without a single change.** I discarded 22 proposals, but kept the 30 questions and the notes the local model suggested exactly as proposed. Its mistakes, if any, are in the labels.
+- **I reviewed the questions, not the labels in depth.** I read each proposal, judged whether it made sense and discarded 22. The notes marked as correct are the ones the local model suggested, accepted without changes or a thorough check, so its mistakes, if any, are in the labels.
 - **30 questions, one vault.** The result says that hybrid does not always help, not that it always hurts on personal notes.
 
 Since the same day, keyword search drops accents before splitting words. Until then it cut `contraseña` into `contrase` and `a`. The public results have not been measured again with this change.
