@@ -86,7 +86,7 @@ def retrieve_contexts(
     emb_model: str = "bge-m3",
     ollama_url: str = "http://localhost:11434",
     chunks_per_doc: int | None = None,
-    skip_code: bool = False,
+    skip_code: bool = True,
 ) -> dict[str, list[rr.Candidate]]:
     """The RRF top-k documents per question, `chunks_per_doc` passages each."""
     chunks_per_doc = chunks_per_doc or CHUNKS_PER_DOC

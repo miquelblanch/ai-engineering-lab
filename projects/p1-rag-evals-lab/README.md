@@ -57,10 +57,12 @@ uv run python projects/p1-rag-evals-lab/eval_retrieval.py
 
 | File | What it does |
 | --- | --- |
-| [`retrieval.py`](retrieval.py) | Chunking (headings, 300-word windows, 50 overlap), BM25 written out, dense cosine over bge-m3 via Ollama, RRF (k=60) |
+| [`retrieval.py`](retrieval.py) | Chunking (headings outside code blocks, 300-word windows, 50 overlap), BM25 written out, dense cosine over bge-m3 via Ollama, RRF (k=60) |
 | [`eval_retrieval.py`](eval_retrieval.py) | recall@5, MRR and nDCG@10 per system, split by identifier / semantic; counts questions where RRF puts the first relevant document lower than the best single retriever (hypothesis 4) |
 
 Every metric is at document level: a document scores as its best chunk, and each retriever hands its top 20 documents to RRF. The first run embeds ~4,900 chunks once and caches them in `data/cache/` (gitignored). The summary prints as a Markdown table; per-question results go to `runs/`.
+
+> **Every number before the section "Cutting documents only at real headings" was measured with the cut used until 2026-12-27**, which took `#` comments in code blocks for headings. The [new cut](#cutting-documents-only-at-real-headings) moves them little: RRF goes from 0.818 to 0.808 MRR and from 0.938 to 0.943 recall@5. To reproduce the old ones, check out commit `8642985`.
 
 ## Results: first run (2026-11-23)
 
@@ -314,11 +316,32 @@ My prediction was 90% with 5 chunks, and it is 73 of 80 (91%). That is 6 more th
 - **Net gain +2, and the rule asked for 4.** Three questions pass only with 5 (q033, q057, q082) and one only with 3 (q011). A gap this small can be chance, for 52% more cost.
 - **My prediction was 90% with 5 chunks, and it is 84%.** The evidence arrives in 73 questions, but only 67 answers pass: getting the fact to the model is not enough.
 - **q008 still fails.** The rule decides for the whole set, not for the question that started this.
-- **Next suspect: how documents are cut.** `retrieval.chunk` treats `#` comments inside code blocks as headings: 524 of the 4,247 cuts, in 105 of the 364 documents. That is where the near-empty configuration chunks of q008 come from. Not fixed here, because it changes every retrieval number above.
+- **Next suspect: how documents are cut.** `retrieval.chunk` treats `#` comments inside code blocks as headings: 524 of the 4,247 cuts, in 105 of the 364 documents. That is where the near-empty configuration chunks of q008 come from. Fixed in the next section.
 - **Limits:** one run per question, and the judge can be wrong too.
+
+## Cutting documents only at real headings
+
+[`compare_chunking.py`](compare_chunking.py) compares the old cut with one that ignores `#` inside code blocks. The rule was written before measuring: this corrects an error, so it only has to not lose, first in evidence that arrives and then in answers that pass. Both checks use the 80 holdout questions and 3 chunks per document (2026-12-27).
+
+| | old cut | new cut | my prediction |
+|---|---:|---:|---:|
+| chunks | 4,933 | 4,422 | |
+| chunks under 20 words | 788 | 458 | |
+| evidence arrives | 67/80 | 67/80 | 75 |
+| answers that pass | 65/80 | 66/80 | 65 |
+| MRR, RRF, all 100 | 0.818 | 0.808 | |
+| recall@5, RRF, all 100 | 0.938 | 0.943 | |
+
+- **The new cut stays, but it does not search better.** It passes the rule with a tie and a +1 that can be chance. It is the default because it is correct and costs nothing measurable.
+- **Why nothing improves:** in 75 of the 80 questions the chunk that holds the answer is word for word the same. The old cut broke configuration examples, and the answers are mostly in the text and the option tables.
+- **The three answers that change show how noisy one run is.** q036 and q082 pass now because the answer adds a detail it left out before. In q074 the wording changes and the score drops from 1.00 to 0.80.
+- **q008 still fails:** the `HTTP 429` passage does not arrive with either cut.
+- **Where the other failures are:** 12 questions miss the evidence with both cuts. In 4 the right document is not in the top 5. In 7 it is, but other chunks of it are chosen. In q016 the saved data does not say which.
+- **Limits:** one run per question, and 20 of the 80 got exactly the same passages, so only 60 answers were really compared. BM25 alone goes from 0.679 to 0.673 MRR; dense alone and the reranker have not been measured again with the new cut.
 
 ## Decisions
 
+- **Documents are cut only at real headings** (decided 2026-12-27, by the rule in [`compare_chunking.py`](compare_chunking.py)): 67 against 67 in evidence and 66 against 65 in answers.
 - **3 chunks per document confirmed against 5** (decided 2026-12-26, by the rule in [`chunks_needed.py`](chunks_needed.py)): 65 against 67 of 80, short of the 4 extra passes it asked for.
 - **Correctness judge: `muse-glimmer-1.5:30b` with `--think low`, pass mark 0.9** (decided 2026-12-26, by the rule in [`judges.py`](judges.py)). It ties with `gpt-6-luna` on the planted errors, costs nothing per answer and sends nothing outside the machine. Exercises already run keep the judge and the 0.8 pass mark they used.
 - **Faithfulness judge: G-Eval, not `FaithfulnessMetric`** (decided 2026-12-24). In [exercise 6](exercises/ex06_faithfulness.py) two lies were planted in correct answers. The built-in metric scored the invented option in q022 1.00: it only flags claims the context contradicts, and a claim the context does not mention counts as "idk" and passes (`penalize_ambiguous_claims=False` by default). The G-Eval with the steps in `ex06_faithfulness.STEPS` scored both lies low (0.10 and 0.40) with no false alarms on the honest answers. It is also the default of [exercise 7](exercises/ex07_dataset.py) (`--faithfulness builtin` keeps the other for comparison).

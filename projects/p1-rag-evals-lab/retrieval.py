@@ -105,7 +105,7 @@ def chunk(
     text: str,
     words: int = CHUNK_WORDS,
     overlap: int = CHUNK_OVERLAP,
-    skip_code: bool = False,
+    skip_code: bool = True,
 ) -> list[Chunk]:
     """Split at Markdown headings, then cut long sections into overlapping windows.
 
@@ -114,8 +114,7 @@ def chunk(
     on a boundary from being cut in half.
 
     `skip_code` ignores the `#` comments of code blocks, which are not headings.
-    It is off until compare_chunking.py says otherwise, so every published number
-    can still be reproduced.
+    `False` is the cut used until 2026-12-27; compare_chunking.py compares both.
     """
     starts = heading_starts(text, skip_code)
     if not starts or starts[0] != 0:

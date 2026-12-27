@@ -1,7 +1,7 @@
 """Cut documents at every `#`, or only at real headings?
 
-`retrieval.chunk` takes the `#` comments inside code blocks for headings, so it leaves
-configuration examples in near-empty pieces. This measures the search with both cuts.
+Until 2026-12-27 `retrieval.chunk` took the `#` comments inside code blocks for headings,
+so it left configuration examples in near-empty pieces. This measures the search with both cuts.
 Without options it is free: no answers and no judge, only bge-m3 in Ollama.
 
 The rule, written on 2026-12-26 before running this. The new cut corrects an error, so
@@ -12,6 +12,7 @@ it does not have to win, only not to lose:
     2. Paid: answer those 80 with the new cut and score them with the P1 judge.
        It replaces the old one if at least as many answers pass.
 
+Result: 67 against 67, then 66 answers against 65, so the new cut is the default.
 MRR and recall@5 are reported for all 100 questions, but do not decide.
 
     uv run --group p1 python projects/p1-rag-evals-lab/compare_chunking.py
@@ -47,7 +48,7 @@ import judges as jd  # noqa: E402
 import retrieval as rt  # noqa: E402
 import trace_question as tq  # noqa: E402
 
-CUTS = {"now": False, "new": True}  # name -> skip_code
+CUTS = {"old": False, "new": True}  # name -> skip_code
 
 
 def measure(questions, chunks, retrievers) -> list[dict]:
@@ -71,7 +72,7 @@ def measure(questions, chunks, retrievers) -> list[dict]:
 
 
 def report(rows: dict[str, list[dict]], sizes: dict[str, list[int]], holdout: set[str]) -> str:
-    """`rows` and `sizes` (words of each chunk) are keyed by cut: now, new."""
+    """`rows` and `sizes` (words of each chunk) are keyed by cut: old, new."""
     got = {
         k: {r["id"] for r in rs if r["arrives"] and r["id"] in holdout} for k, rs in rows.items()
     }
@@ -80,7 +81,7 @@ def report(rows: dict[str, list[dict]], sizes: dict[str, list[int]], holdout: se
         ("chunks under 20 words", lambda k: f"{sum(n < 20 for n in sizes[k])}"),
         (f"evidence arrives, of {len(holdout)}", lambda k: f"{len(got[k])}"),
         (
-            f"evidence whole in a chunk, of {len(rows['now'])}",
+            f"evidence whole in a chunk, of {len(rows['old'])}",
             lambda k: f"{sum(r['reachable'] for r in rows[k])}",
         ),
         (
@@ -90,14 +91,14 @@ def report(rows: dict[str, list[dict]], sizes: dict[str, list[int]], holdout: se
         ("MRR", lambda k: f"{statistics.mean(r['mrr'] for r in rows[k]):.3f}"),
         ("recall@5", lambda k: f"{statistics.mean(r['recall5'] for r in rows[k]):.3f}"),
     ]
-    lines = [f"{'':36}{'now':>8}{'new':>8}"]
-    lines += [f"{name:36}{f('now'):>8}{f('new'):>8}" for name, f in table]
+    lines = [f"{'':36}{'old':>8}{'new':>8}"]
+    lines += [f"{name:36}{f('old'):>8}{f('new'):>8}" for name, f in table]
     lines += [
         "",
-        f"arrives only with the new cut: {' '.join(sorted(got['new'] - got['now'])) or '-'}",
+        f"arrives only with the new cut: {' '.join(sorted(got['new'] - got['old'])) or '-'}",
     ]
-    lines += [f"arrives only with the cut now:  {' '.join(sorted(got['now'] - got['new'])) or '-'}"]
-    diff = len(got["new"]) - len(got["now"])
+    lines += [f"arrives only with the old cut:  {' '.join(sorted(got['old'] - got['new'])) or '-'}"]
+    diff = len(got["new"]) - len(got["old"])
     then = "worth the paid test" if diff >= 0 else "the old cut stays"
     lines += ["", f"{diff:+} of {len(holdout)}, the rule asks for 0 or more: {then}"]
     return "\n".join(lines)
@@ -106,14 +107,14 @@ def report(rows: dict[str, list[dict]], sizes: dict[str, list[int]], holdout: se
 def answers_report(rows: dict[str, list[dict]]) -> str:
     """Step 2. `rows` are the scored answers of each cut, one per question."""
     ok = {k: {r["id"] for r in rs if r["score"] >= jd.PASS_MARK} for k, rs in rows.items()}
-    total = len(rows["now"])
-    before = {r["id"]: r["key"] for r in rows["now"]}
+    total = len(rows["old"])
+    before = {r["id"]: r["key"] for r in rows["old"]}
     same = sum(before[r["id"]] == r["key"] for r in rows["new"])
     lines = [f"{k}: {len(ok[k])}/{total} pass" for k in CUTS]
     lines += ["", f"same passages with both cuts, so same answer: {same} of {total}"]
-    lines += [f"pass only with the new cut: {' '.join(sorted(ok['new'] - ok['now'])) or '-'}"]
-    lines += [f"pass only with the cut now:  {' '.join(sorted(ok['now'] - ok['new'])) or '-'}"]
-    diff = len(ok["new"]) - len(ok["now"])
+    lines += [f"pass only with the new cut: {' '.join(sorted(ok['new'] - ok['old'])) or '-'}"]
+    lines += [f"pass only with the old cut:  {' '.join(sorted(ok['old'] - ok['new'])) or '-'}"]
+    diff = len(ok["new"]) - len(ok["old"])
     choice = "use the new cut" if diff >= 0 else "the old cut stays"
     lines += ["", f"{diff:+} of {total}, the rule asks for 0 or more: {choice}"]
     return "\n".join(lines)

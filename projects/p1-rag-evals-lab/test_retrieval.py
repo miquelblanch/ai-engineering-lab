@@ -109,7 +109,8 @@ key: 1
 def test_skip_code_cuts_only_at_real_headings():
     first_lines = [c.text.split(" ")[:2] for c in rt.chunk("d.md", CODE_DOC, skip_code=True)]
     assert first_lines == [["#", "Title"], ["##", "Real"], ["##", "Last"], ["###", "After"]]
-    assert len(rt.chunk("d.md", CODE_DOC)) == 7  # the default still cuts at the 3 comments
+    assert len(rt.chunk("d.md", CODE_DOC, skip_code=False)) == 7  # cuts at the 3 comments too
+    assert rt.chunk("d.md", CODE_DOC) == rt.chunk("d.md", CODE_DOC, skip_code=True)
 
 
 def test_both_cuts_keep_every_word():
