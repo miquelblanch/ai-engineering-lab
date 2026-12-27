@@ -86,10 +86,11 @@ def retrieve_contexts(
     emb_model: str = "bge-m3",
     ollama_url: str = "http://localhost:11434",
     chunks_per_doc: int | None = None,
+    skip_code: bool = True,
 ) -> dict[str, list[rr.Candidate]]:
     """The RRF top-k documents per question, `chunks_per_doc` passages each."""
     chunks_per_doc = chunks_per_doc or CHUNKS_PER_DOC
-    chunks = rt.chunk_corpus(rt.load_corpus())
+    chunks = rt.chunk_corpus(rt.load_corpus(), skip_code=skip_code)
     bm25 = rt.BM25(chunks)
     print("embedding the corpus (cached after the first run)...", file=sys.stderr)
     embedder = rt.ollama_embedder(emb_model, ollama_url)
