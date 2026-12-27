@@ -2,7 +2,7 @@
 
 `retrieval.chunk` takes the `#` comments inside code blocks for headings, so it leaves
 configuration examples in near-empty pieces. This measures the search with both cuts.
-Free: no answers and no judge, only bge-m3 in Ollama.
+Without options it is free: no answers and no judge, only bge-m3 in Ollama.
 
 The rule, written on 2026-12-26 before running this. The new cut corrects an error, so
 it does not have to win, only not to lose:
@@ -15,6 +15,11 @@ it does not have to win, only not to lose:
 MRR and recall@5 are reported for all 100 questions, but do not decide.
 
     uv run --group p1 python projects/p1-rag-evals-lab/compare_chunking.py
+    uv run --group p1 python projects/p1-rag-evals-lab/compare_chunking.py --answers
+
+`--answers` is step 2. It shares the caches of compare_chunks.py, so answers and scores
+already obtained with 3 chunks are read back, not paid again. An interrupted run goes on
+where it stopped.
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import statistics
 import sys
 from collections.abc import Sequence
@@ -33,10 +39,13 @@ sys.path.insert(0, str(HERE / "exercises"))
 
 import answer as an  # noqa: E402
 import chunks_needed as cn  # noqa: E402
+import compare_chunks as cch  # noqa: E402
 import eval_retrieval as ev  # noqa: E402
 import ex07_dataset as ex7  # noqa: E402
 import golden_set as gs  # noqa: E402
+import judges as jd  # noqa: E402
 import retrieval as rt  # noqa: E402
+import trace_question as tq  # noqa: E402
 
 CUTS = {"now": False, "new": True}  # name -> skip_code
 
@@ -94,10 +103,50 @@ def report(rows: dict[str, list[dict]], sizes: dict[str, list[int]], holdout: se
     return "\n".join(lines)
 
 
+def answers_report(rows: dict[str, list[dict]]) -> str:
+    """Step 2. `rows` are the scored answers of each cut, one per question."""
+    ok = {k: {r["id"] for r in rs if r["score"] >= jd.PASS_MARK} for k, rs in rows.items()}
+    total = len(rows["now"])
+    before = {r["id"]: r["key"] for r in rows["now"]}
+    same = sum(before[r["id"]] == r["key"] for r in rows["new"])
+    lines = [f"{k}: {len(ok[k])}/{total} pass" for k in CUTS]
+    lines += ["", f"same passages with both cuts, so same answer: {same} of {total}"]
+    lines += [f"pass only with the new cut: {' '.join(sorted(ok['new'] - ok['now'])) or '-'}"]
+    lines += [f"pass only with the cut now:  {' '.join(sorted(ok['now'] - ok['new'])) or '-'}"]
+    diff = len(ok["new"]) - len(ok["now"])
+    choice = "use the new cut" if diff >= 0 else "the old cut stays"
+    lines += ["", f"{diff:+} of {total}, the rule asks for 0 or more: {choice}"]
+    return "\n".join(lines)
+
+
+def run_answers(ollama_url: str, num_ctx: int) -> None:
+    if not os.environ.get("OPENAI_API_KEY"):
+        raise SystemExit("OPENAI_API_KEY is not set: run lab-openai first")
+    os.environ.setdefault("DEEPEVAL_TELEMETRY_OPT_OUT", "YES")
+    import openai
+
+    questions = ex7.select(gs.load(), "holdout")
+    contexts = {
+        name: an.retrieve_contexts(questions, ollama_url=ollama_url, skip_code=skip_code)
+        for name, skip_code in CUTS.items()
+    }
+    print("loading the judge...", file=sys.stderr)
+    judge = tq.load_judge(ollama_url, num_ctx)
+    answerer = an.Answerer(openai.OpenAI(), cache=rt.DEFAULT_CACHE / "answers.jsonl")
+    n = an.CHUNKS_PER_DOC
+    rows = {name: cch.run(questions, {n: c}, answerer, judge) for name, c in contexts.items()}
+    print(answers_report(rows))
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--ollama-url", default="http://localhost:11434")
+    p.add_argument("--answers", action="store_true", help="step 2, paid: real answers")
+    p.add_argument("--num-ctx", type=int, default=8192)
     args = p.parse_args()
+    if args.answers:
+        run_answers(args.ollama_url, args.num_ctx)
+        return
 
     docs, questions = rt.load_corpus(), gs.load()
     holdout: Sequence[gs.Question] = ex7.select(questions, "holdout")
